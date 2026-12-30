@@ -7,8 +7,7 @@
     <title>Students - School Information System</title>
 
     <!-- Supabase SDK -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
-    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
         /* ========== RESET & BASE ========== */
@@ -278,6 +277,13 @@
             background: #fecaca;
         }
 
+        /* Hide admin controls for teachers */
+        body.teacher-view #studentFormSection,
+        body.teacher-view .edit-class-button,
+        body.teacher-view .delete-class-button {
+            display: none !important;
+        }
+
         /* ========== RESPONSIVE ========== */
         @media (max-width: 600px) {
             .topbar {
@@ -346,7 +352,7 @@
              ADD / EDIT STUDENT
         ================================================== -->
 
-        <section class="teacher-form">
+        <section class="teacher-form" id="studentFormSection">
             <h3 id="formTitle">➕ Add Student</h3>
 
             <form id="studentForm">
@@ -395,15 +401,15 @@
          JAVASCRIPT
     ====================================================== -->
 
+    <script src="supabase-config.js"></script>
+    <script src="auth-guard.js"></script>
+
     <script>
         "use strict";
 
         /* =====================================================
-           SUPABASE CONFIGURATION
+           SHARED SUPABASE CLIENT
         ====================================================== */
-
-        const SUPABASE_URL = "https://aqrdzpvxfkatqwbfnbor.supabase.co";
-        const SUPABASE_ANON_KEY = "sb_publishable_5tdz7OcEe_XXKa-yhSe3zw_v7FDw0ON";
 
         let supabaseClient = null;
         let allStudents = [];
@@ -440,21 +446,14 @@
         ====================================================== */
 
         function initializeSupabase() {
-            try {
-                if (typeof window.supabase === "undefined" ||
-                    typeof window.supabase.createClient !== "function") {
-                    throw new Error("Supabase library failed to load.");
-                }
-                supabaseClient = window.supabase.createClient(
-                    SUPABASE_URL,
-                    SUPABASE_ANON_KEY
-                );
-                return true;
-            } catch (error) {
-                console.error("SUPABASE INITIALIZATION ERROR:", error);
+            if (!window.supabaseClient) {
+                console.error("Supabase client failed to load from supabase-config.js.");
                 supabaseClient = null;
                 return false;
             }
+
+            supabaseClient = window.supabaseClient;
+            return true;
         }
 
         /* =====================================================
@@ -599,6 +598,7 @@
             }
 
             container.innerHTML = "";
+            const isAdmin = window.currentRole === "admin";
 
             students.forEach(function(student) {
                 const card = document.createElement("div");
@@ -619,27 +619,30 @@
                 classParagraph.appendChild(classStrong);
                 classParagraph.appendChild(document.createTextNode(getClassName(student.class_id)));
 
-                const editButton = document.createElement("button");
-                editButton.type = "button";
-                editButton.textContent = "✏️ Edit";
-                editButton.className = "edit-class-button";
-                editButton.addEventListener("click", function() {
-                    editStudent(student.id);
-                });
-
-                const deleteButton = document.createElement("button");
-                deleteButton.type = "button";
-                deleteButton.textContent = "🗑️ Delete";
-                deleteButton.className = "delete-class-button";
-                deleteButton.addEventListener("click", function() {
-                    deleteStudent(student.id);
-                });
-
                 card.appendChild(title);
                 card.appendChild(admission);
                 card.appendChild(classParagraph);
-                card.appendChild(editButton);
-                card.appendChild(deleteButton);
+
+                if (isAdmin) {
+                    const editButton = document.createElement("button");
+                    editButton.type = "button";
+                    editButton.textContent = "✏️ Edit";
+                    editButton.className = "edit-class-button";
+                    editButton.addEventListener("click", function() {
+                        editStudent(student.id);
+                    });
+
+                    const deleteButton = document.createElement("button");
+                    deleteButton.type = "button";
+                    deleteButton.textContent = "🗑️ Delete";
+                    deleteButton.className = "delete-class-button";
+                    deleteButton.addEventListener("click", function() {
+                        deleteStudent(student.id);
+                    });
+
+                    card.appendChild(editButton);
+                    card.appendChild(deleteButton);
+                }
 
                 container.appendChild(card);
             });
@@ -652,12 +655,16 @@
         document.getElementById("studentForm").addEventListener("submit", async function(event) {
             event.preventDefault();
 
+            if (window.currentRole !== "admin") {
+                alert("Only administrators can add or update student records.");
+                return;
+            }
+
             const id = document.getElementById("studentId").value;
             const admissionNo = document.getElementById("admissionNo").value.trim();
             const name = document.getElementById("studentName").value.trim();
             const classId = document.getElementById("studentClass").value;
 
-            // Validation
             if (!admissionNo) {
                 showMessage("Please enter an admission number.", false);
                 return;
@@ -674,7 +681,6 @@
             try {
                 let result;
                 if (id) {
-                    // UPDATE
                     result = await supabaseClient
                         .from("students")
                         .update({
@@ -687,7 +693,6 @@
                     if (result.error) throw result.error;
                     showMessage("✅ Student updated successfully!", true);
                 } else {
-                    // INSERT
                     result = await supabaseClient
                         .from("students")
                         .insert([{
@@ -700,14 +705,12 @@
                     showMessage("✅ Student added successfully!", true);
                 }
 
-                // Reset form
                 document.getElementById("studentForm").reset();
                 document.getElementById("studentId").value = "";
                 document.getElementById("formTitle").textContent = "➕ Add Student";
                 document.getElementById("saveButton").textContent = "➕ Add Student";
                 document.getElementById("cancelButton").style.display = "none";
 
-                // Reload data
                 await loadStudents();
 
             } catch (error) {
@@ -721,6 +724,11 @@
         ====================================================== */
 
         function editStudent(studentId) {
+            if (window.currentRole !== "admin") {
+                alert("Only administrators can edit student records.");
+                return;
+            }
+
             const student = allStudents.find(function(item) {
                 return String(item.id) === String(studentId);
             });
@@ -739,7 +747,7 @@
             document.getElementById("cancelButton").style.display = "inline-block";
 
             showMessage("✏️ Editing student. Click Update to save.", true);
-            document.querySelector(".teacher-form").scrollIntoView({ behavior: "smooth" });
+            document.querySelector("#studentFormSection").scrollIntoView({ behavior: "smooth" });
         }
 
         /* =====================================================
@@ -761,6 +769,11 @@
         ====================================================== */
 
         async function deleteStudent(studentId) {
+            if (window.currentRole !== "admin") {
+                alert("Only administrators can delete student records.");
+                return;
+            }
+
             const student = allStudents.find(function(item) {
                 return String(item.id) === String(studentId);
             });
@@ -813,16 +826,46 @@
         });
 
         /* =====================================================
-           INITIALIZE PAGE
+           START PAGE (AUTH + ROLE GUARD)
         ====================================================== */
 
-        async function initializePage() {
-            initializeSupabase();
-            await loadClasses();
-            await loadStudents();
+        async function startStudentsPage() {
+            try {
+                if (!window.authGuard) {
+                    throw new Error("auth-guard.js failed to load.");
+                }
+
+                const auth = await window.authGuard.requireRole(["admin", "teacher"]);
+                if (!auth) return;
+
+                window.currentUser = auth.user;
+                window.currentRole = auth.role;
+
+                window.authGuard.applyRoleNavigation(auth.role);
+
+                if (!initializeSupabase()) {
+                    showMessage("Supabase client failed to initialize.", false);
+                    return;
+                }
+
+                if (auth.role !== "admin") {
+                    document.body.classList.add("teacher-view");
+                    const formSection = document.getElementById("studentFormSection");
+                    if (formSection) {
+                        formSection.style.display = "none";
+                    }
+                }
+
+                await loadClasses();
+                await loadStudents();
+
+            } catch (error) {
+                console.error("STUDENTS PAGE START ERROR:", error);
+                showMessage(error.message || "Unable to start students page.", false);
+            }
         }
 
-        initializePage();
+        document.addEventListener("DOMContentLoaded", startStudentsPage);
     </script>
 
 </body>
