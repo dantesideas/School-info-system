@@ -3,56 +3,63 @@
 /* =========================================================
    SCHOOL INFORMATION SYSTEM
    DASHBOARD
-   SUPABASE + REALTIME
+   SUPABASE + RLS + REALTIME
 ========================================================= */
-
-const SUPABASE_URL =
-    "https://aqrdzpvxfkatqwbfnbor.supabase.co";
-
-const SUPABASE_PUBLISHABLE_KEY =
-    "sb_publishable_5tdz7OcEe_XXKa-yhSe3zw_v7FDw0ON";
 
 let db = null;
 let realtimeChannel = null;
 let statisticsTimer = null;
 
+const STAT_CONFIG = [
+    { id: "studentCount", table: "students", roles: ["admin", "teacher"] },
+    { id: "teacherCount", table: "teachers", roles: ["admin"] },
+    { id: "classCount", table: "classes", roles: ["admin", "teacher"] },
+    { id: "subjectCount", table: "subjects", roles: ["admin", "teacher"] },
+    { id: "feeCount", table: "fees", roles: ["admin"] },
+    { id: "resultCount", table: "results", roles: ["admin", "teacher"] }
+];
+
+const REALTIME_TABLES = {
+    admin: ["students", "teachers", "classes", "subjects", "fees", "results", "exams", "marks"],
+    teacher: ["students", "classes", "subjects", "results", "exams", "marks"],
+    student: [],
+    parent: []
+};
+
 
 /* =========================================================
-   HELPER
+   HELPERS
 ========================================================= */
 
 function setText(id, value) {
-
-    const element =
-        document.getElementById(id);
-
+    const element = document.getElementById(id);
     if (element) {
         element.textContent = value;
     }
 }
 
 
-/* =========================================================
-   DASHBOARD MESSAGE
-========================================================= */
-
-function showDashboardError(message) {
-
-    const box =
-        document.getElementById("dashboardMessage");
-
+function showDashboardMessage(message, type = "error") {
+    const box = document.getElementById("dashboardMessage");
     if (!box) return;
 
     box.textContent = message;
     box.style.display = "block";
+
+    if (type === "error") {
+        box.style.background = "#fef2f2";
+        box.style.borderColor = "#fecaca";
+        box.style.color = "#b91c1c";
+    } else {
+        box.style.background = "#eff6ff";
+        box.style.borderColor = "#bfdbfe";
+        box.style.color = "#1d4ed8";
+    }
 }
 
 
-function hideDashboardError() {
-
-    const box =
-        document.getElementById("dashboardMessage");
-
+function hideDashboardMessage() {
+    const box = document.getElementById("dashboardMessage");
     if (!box) return;
 
     box.textContent = "";
@@ -60,35 +67,26 @@ function hideDashboardError() {
 }
 
 
-/* =========================================================
-   REALTIME STATUS
-========================================================= */
-
 function setRealtimeStatus(online, message) {
-
-    const status =
-        document.getElementById("realtimeStatus");
-
+    const status = document.getElementById("realtimeStatus");
     if (!status) return;
 
     if (online) {
-
         status.classList.remove("offline");
-
-        status.textContent =
-            "🟢 " +
-            (message ||
-            "Live database updates enabled");
-
+        status.textContent = "🟢 " + (message || "Live database updates enabled");
     } else {
-
         status.classList.add("offline");
-
-        status.textContent =
-            "🟠 " +
-            (message ||
-            "Live updates unavailable. Refreshing normally.");
+        status.textContent = "🟠 " + (message || "Live updates unavailable.");
     }
+}
+
+
+function setUserBadge(auth) {
+    const badge = document.getElementById("userBadge");
+    if (!badge) return;
+
+    const email = (auth.user && auth.user.email) || "User";
+    badge.textContent = email + " • " + String(auth.role).toUpperCase();
 }
 
 
@@ -97,28 +95,16 @@ function setRealtimeStatus(online, message) {
 ========================================================= */
 
 async function countTable(tableName) {
-
     if (!db) {
-        throw new Error(
-            "Database connection is not ready."
-        );
+        throw new Error("Database connection is not ready.");
     }
 
-    const result =
-        await db
+    const result = await db
         .from(tableName)
-        .select("*", {
-            count: "exact",
-            head: true
-        });
+        .select("*", { count: "exact", head: true });
 
     if (result.error) {
-
-        throw new Error(
-            tableName +
-            ": " +
-            result.error.message
-        );
+        throw new Error(tableName + ": " + result.error.message);
     }
 
     return Number(result.count || 0);
@@ -126,157 +112,66 @@ async function countTable(tableName) {
 
 
 /* =========================================================
-   CHECK AUTHENTICATION
-========================================================= */
-
-async function checkAuthentication() {
-
-    if (!db) {
-        return false;
-    }
-
-    const result =
-        await db.auth.getSession();
-
-    if (result.error) {
-
-        console.error(
-            "AUTH ERROR:",
-            result.error
-        );
-
-        window.location.replace(
-            "login.html"
-        );
-
-        return false;
-    }
-
-    if (
-        !result.data ||
-        !result.data.session
-    ) {
-
-        window.location.replace(
-            "login.html"
-        );
-
-        return false;
-    }
-
-    return true;
-}
-
-
-/* =========================================================
-   LOAD DASHBOARD STATISTICS
+   LOAD STATISTICS (ROLE-AWARE)
 ========================================================= */
 
 async function loadStatistics() {
+    const role = window.currentRole || "";
+    const visible = STAT_CONFIG.filter(item => item.roles.includes(role));
 
-    const ids = [
+    STAT_CONFIG.forEach(function (item) {
+        const el = document.getElementById(item.id);
+        const card = el ? el.closest(".stat-card") : null;
 
-        "studentCount",
-        "teacherCount",
-        "classCount",
-        "subjectCount",
-        "feeCount",
-        "resultCount"
-
-    ];
-
-    ids.forEach(function(id) {
-
-        setText(id, "…");
-
+        if (card) {
+            card.style.display = visible.some(v => v.id === item.id) ? "" : "none";
+        }
     });
 
-    try {
+    const statsSection = document.querySelector(".stats");
 
-        const values =
-            await Promise.all([
+    if (visible.length === 0) {
+        if (statsSection) statsSection.style.display = "none";
 
-                countTable("students"),
-
-                countTable("teachers"),
-
-                countTable("classes"),
-
-                countTable("subjects"),
-
-                countTable("fees"),
-
-                countTable("results")
-
-            ]);
-
-        setText(
-            "studentCount",
-            values[0]
+        showDashboardMessage(
+            "No dashboard statistics are available for your role yet.",
+            "info"
         );
+        return;
+    }
 
-        setText(
-            "teacherCount",
-            values[1]
-        );
+    if (statsSection) statsSection.style.display = "";
 
-        setText(
-            "classCount",
-            values[2]
-        );
+    visible.forEach(item => setText(item.id, "…"));
 
-        setText(
-            "subjectCount",
-            values[3]
-        );
+    const results = await Promise.all(
+        visible.map(async function (item) {
+            try {
+                const count = await countTable(item.table);
+                return { ok: true, count: count };
+            } catch (error) {
+                console.error("STAT ERROR:", item.table, error);
+                return { ok: false, count: null };
+            }
+        })
+    );
 
-        setText(
-            "feeCount",
-            values[4]
-        );
+    results.forEach(function (result, index) {
+        const item = visible[index];
+        setText(item.id, result.ok ? result.count : "—");
+    });
 
-        setText(
-            "resultCount",
-            values[5]
-        );
-
-        hideDashboardError();
-
-    } catch (error) {
-
-        console.error(
-            "DASHBOARD DATA ERROR:",
-            error
-        );
-
-        ids.forEach(function(id) {
-
-            setText(id, "—");
-
-        });
-
-        showDashboardError(
-            "Unable to load dashboard statistics: " +
-            error.message
-        );
+    if (results.some(r => !r.ok)) {
+        showDashboardMessage("Some statistics could not be loaded.", "info");
+    } else {
+        hideDashboardMessage();
     }
 }
 
 
-/* =========================================================
-   REFRESH STATISTICS
-========================================================= */
-
 function scheduleStatisticsRefresh() {
-
     clearTimeout(statisticsTimer);
-
-    statisticsTimer =
-        setTimeout(function() {
-
-            loadStatistics();
-
-        }, 300);
+    statisticsTimer = setTimeout(loadStatistics, 300);
 }
 
 
@@ -285,224 +180,51 @@ function scheduleStatisticsRefresh() {
 ========================================================= */
 
 function startRealtime() {
-
     if (!db) return;
 
     if (realtimeChannel) {
-
         try {
-
-            db.removeChannel(
-                realtimeChannel
-            );
-
+            db.removeChannel(realtimeChannel);
         } catch (error) {
-
-            console.warn(
-                "Unable to remove old realtime channel:",
-                error
-            );
+            console.warn("Unable to remove old realtime channel:", error);
         }
+        realtimeChannel = null;
     }
 
-    realtimeChannel =
-        db
-        .channel(
-            "school-dashboard-realtime"
-        )
+    const role = window.currentRole || "";
+    const tables = REALTIME_TABLES[role] || [];
 
-        .on(
+    if (tables.length === 0) {
+        setRealtimeStatus(false, "Live updates are not enabled for your role");
+        return;
+    }
+
+    let channel = db.channel("school-dashboard-realtime");
+
+    tables.forEach(function (table) {
+        channel = channel.on(
             "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "students"
-            },
-            function(payload) {
-
-                console.log(
-                    "Students changed:",
-                    payload
-                );
-
+            { event: "*", schema: "public", table: table },
+            function (payload) {
+                console.log(table + " changed:", payload);
                 scheduleStatisticsRefresh();
             }
-        )
+        );
+    });
 
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "teachers"
-            },
-            function(payload) {
+    realtimeChannel = channel.subscribe(function (status) {
+        console.log("Realtime status:", status);
 
-                console.log(
-                    "Teachers changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "classes"
-            },
-            function(payload) {
-
-                console.log(
-                    "Classes changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "subjects"
-            },
-            function(payload) {
-
-                console.log(
-                    "Subjects changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "fees"
-            },
-            function(payload) {
-
-                console.log(
-                    "Fees changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "results"
-            },
-            function(payload) {
-
-                console.log(
-                    "Results changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "exams"
-            },
-            function(payload) {
-
-                console.log(
-                    "Exams changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "marks"
-            },
-            function(payload) {
-
-                console.log(
-                    "Marks changed:",
-                    payload
-                );
-
-                scheduleStatisticsRefresh();
-            }
-        )
-
-        .subscribe(function(status) {
-
-            console.log(
-                "Realtime status:",
-                status
-            );
-
-            if (
-                status ===
-                "SUBSCRIBED"
-            ) {
-
-                setRealtimeStatus(
-                    true,
-                    "Live database updates enabled"
-                );
-
-            } else if (
-                status ===
-                "CHANNEL_ERROR"
-            ) {
-
-                setRealtimeStatus(
-                    false,
-                    "Realtime connection error"
-                );
-
-            } else if (
-                status ===
-                "TIMED_OUT"
-            ) {
-
-                setRealtimeStatus(
-                    false,
-                    "Realtime connection timed out"
-                );
-
-            } else if (
-                status ===
-                "CLOSED"
-            ) {
-
-                setRealtimeStatus(
-                    false,
-                    "Realtime connection closed"
-                );
-            }
-        });
+        if (status === "SUBSCRIBED") {
+            setRealtimeStatus(true, "Live database updates enabled");
+        } else if (status === "CHANNEL_ERROR") {
+            setRealtimeStatus(false, "Realtime connection error");
+        } else if (status === "TIMED_OUT") {
+            setRealtimeStatus(false, "Realtime connection timed out");
+        } else if (status === "CLOSED") {
+            setRealtimeStatus(false, "Realtime connection closed");
+        }
+    });
 }
 
 
@@ -511,71 +233,33 @@ function startRealtime() {
 ========================================================= */
 
 async function logoutUser() {
-
-    const button =
-        document.getElementById(
-            "logoutButton"
-        );
-
-    /*
-       Prevent multiple clicks
-    */
+    const button = document.getElementById("logoutButton");
 
     if (button) {
-
         button.disabled = true;
-
-        button.textContent =
-            "Logging out...";
+        button.textContent = "Logging out...";
     }
 
     try {
-
         if (!db) {
-
-            window.location.replace(
-                "login.html"
-            );
-
+            window.location.replace("login.html");
             return;
         }
 
-        const result =
-            await db.auth.signOut();
+        const { error } = await db.auth.signOut();
+        if (error) throw error;
 
-        if (result.error) {
-
-            throw result.error;
-        }
-
-        /*
-           Supabase has successfully
-           signed the user out.
-        */
-
-        window.location.replace(
-            "login.html"
-        );
+        window.location.replace("login.html");
 
     } catch (error) {
-
-        console.error(
-            "LOGOUT ERROR:",
-            error
-        );
+        console.error("LOGOUT ERROR:", error);
 
         if (button) {
-
             button.disabled = false;
-
-            button.textContent =
-                "Logout";
+            button.textContent = "Logout";
         }
 
-        showDashboardError(
-            "Unable to logout: " +
-            error.message
-        );
+        showDashboardMessage("Unable to logout: " + error.message, "error");
     }
 }
 
@@ -585,28 +269,15 @@ async function logoutUser() {
 ========================================================= */
 
 function startAuthListener() {
-
     if (!db) return;
 
-    db.auth.onAuthStateChange(
-        function(event) {
+    db.auth.onAuthStateChange(function (event) {
+        console.log("AUTH EVENT:", event);
 
-            console.log(
-                "AUTH EVENT:",
-                event
-            );
-
-            if (
-                event ===
-                "SIGNED_OUT"
-            ) {
-
-                window.location.replace(
-                    "login.html"
-                );
-            }
+        if (event === "SIGNED_OUT") {
+            window.location.replace("login.html");
         }
-    );
+    });
 }
 
 
@@ -615,49 +286,47 @@ function startAuthListener() {
 ========================================================= */
 
 async function startDashboard() {
-
     try {
+        db = window.supabaseClient;
 
-        if (
-            !window.supabase ||
-            typeof window.supabase.createClient !==
-            "function"
-        ) {
-
+        if (!db) {
             throw new Error(
-                "Supabase library failed to load."
+                "Supabase client failed to load. Check supabase-config.js."
             );
         }
 
-        db =
-            window.supabase.createClient(
-                SUPABASE_URL,
-                SUPABASE_PUBLISHABLE_KEY
+        if (!window.authGuard) {
+            throw new Error(
+                "auth-guard.js failed to load."
             );
-
-        const authenticated =
-            await checkAuthentication();
-
-        if (!authenticated) {
-            return;
         }
+
+        const auth = await window.authGuard.requireRole([
+            "admin",
+            "teacher",
+            "student",
+            "parent"
+        ]);
+
+        if (!auth) return;
+
+        window.currentUser = auth.user;
+        window.currentRole = auth.role;
+
+        setUserBadge(auth);
+        window.authGuard.applyRoleNavigation(auth.role);
 
         await loadStatistics();
 
         startAuthListener();
-
         startRealtime();
 
     } catch (error) {
+        console.error("DASHBOARD START ERROR:", error);
 
-        console.error(
-            "DASHBOARD START ERROR:",
-            error
-        );
-
-        showDashboardError(
-            error.message ||
-            "Unable to start dashboard."
+        showDashboardMessage(
+            error.message || "Unable to start dashboard.",
+            "error"
         );
     }
 }
@@ -667,23 +336,12 @@ async function startDashboard() {
    PAGE START
 ========================================================= */
 
-document.addEventListener(
-    "DOMContentLoaded",
-    function() {
+document.addEventListener("DOMContentLoaded", function () {
+    const logoutButton = document.getElementById("logoutButton");
 
-        const logoutButton =
-            document.getElementById(
-                "logoutButton"
-            );
-
-        if (logoutButton) {
-
-            logoutButton.addEventListener(
-                "click",
-                logoutUser
-            );
-        }
-
-        startDashboard();
+    if (logoutButton) {
+        logoutButton.addEventListener("click", logoutUser);
     }
-);
+
+    startDashboard();
+});
