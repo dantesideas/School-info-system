@@ -7,7 +7,7 @@
 
     <title>School Information System - Dashboard</title>
 
-    <!-- SUPABASE -->
+    <!-- SUPABASE SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
@@ -53,6 +53,12 @@
         .header p {
             font-size: 14px;
             opacity: 0.9;
+        }
+
+        .user-badge {
+            margin-top: 6px;
+            font-size: 12px;
+            opacity: 0.85;
         }
 
         #logoutButton {
@@ -202,11 +208,7 @@
             font-size: 12px;
             padding: 20px 5px;
         }
-.user-badge {
-    margin-top: 6px;
-    font-size: 12px;
-    opacity: 0.85;
-}
+
         @media (max-width: 500px) {
 
             .stats {
@@ -235,11 +237,14 @@
         <h1>
             My School
         </h1>
-<button id="logoutButton">Logout</button>
+
+        <button id="logoutButton">Logout</button>
+
         <p>
             School Information System
         </p>
 
+        <p id="userBadge" class="user-badge">Loading account...</p>
 
     </header>
 
@@ -254,7 +259,6 @@
         <p>
             School information and statistics
         </p>
-        
 
     </section>
 
@@ -475,7 +479,7 @@
                     📝
                 </span>
 
-                Exams & Marks
+                Exams &amp; Marks
 
             </a>
 
@@ -518,11 +522,12 @@
     </footer>
 
 </div>
+
 <!-- DASHBOARD JAVASCRIPT -->
-    <script src="supabase-config.js"></script>
-    <script src="dashboard.js"></script>
+<script src="supabase-config.js"></script>
+<script src="auth-guard.js"></script>
+<script src="dashboard.js"></script>
 
 </body>
-
 
 </html>
