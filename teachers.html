@@ -1,238 +1,108 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport"
-content="width=device-width, initial-scale=1.0">
+<!DOCTYPE html>
+<html lang="en">
 
-<title>Teachers - School Information System</title><link rel="stylesheet" href="style.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body><header class="topbar"><div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teachers - School Information System</title>
 
-    <h1>My School</h1>
+    <link rel="stylesheet" href="style.css">
 
-    <p>School Information System</p>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
 
-</div>
+<body>
 
+<header class="topbar">
+    <div>
+        <h1>My School</h1>
+        <p>School Information System</p>
+    </div>
+    <button type="button" onclick="goBack()">←</button>
+</header>
 
-<button
-    type="button"
-    onclick="goBack()">
+<nav class="main-menu">
+    <a href="dashboard.html">🏠 Dashboard</a>
+    <a href="students.html">👨‍🎓 Students</a>
+    <a href="teachers.html" class="active">👨‍🏫 Teachers</a>
+    <a href="classes.html">🏫 Classes</a>
+    <a href="subjects.html">📚 Subjects</a>
+    <a href="attendance.html">📋 Attendance</a>
+    <a href="exams.html">📝 Exams &amp; Marks</a>
+    <a href="fees.html">💰 Fees</a>
+    <a href="reports.html">📊 Reports</a>
+    <a href="#">⚙️ Settings</a>
+</nav>
 
-    ←
+<main>
 
-</button>
+    <section class="welcome">
+        <h2>👨‍🏫 Teacher Management</h2>
+        <p>Add, edit, search and manage teachers.</p>
+    </section>
 
-</header><nav class="main-menu"><a href="dashboard.html">
-    🏠 Dashboard
-</a>
+    <section class="teacher-form" id="teacherFormSection">
+        <h3 id="formTitle">➕ Add Teacher</h3>
 
-<a href="students.html">
-    👨‍🎓 Students
-</a>
+        <form id="teacherForm">
+            <input type="hidden" id="teacherId">
 
-<a
-    href="teachers.html"
-    class="active">
+            <label for="teacherName">Teacher Name</label>
+            <input type="text" id="teacherName" placeholder="Enter teacher's full name" required>
 
-    👨‍🏫 Teachers
+            <label for="teacherPhone">Phone Number</label>
+            <input type="tel" id="teacherPhone" placeholder="Example: 0712345678">
 
-</a>
+            <label for="teacherSubject">Subject</label>
+            <input type="text" id="teacherSubject" placeholder="Example: English">
 
-<a href="classes.html">
-    🏫 Classes
-</a>
+            <button type="submit" class="save-btn" id="saveButton">➕ Add Teacher</button>
+            <button type="button" id="cancelButton" style="display:none;">Cancel Edit</button>
+        </form>
 
-<a href="subjects.html">
-    📚 Subjects
-</a>
+        <p id="formMessage"></p>
+    </section>
 
-<a href="attendance.html">
-    📋 Attendance
-</a>
+    <section class="teacher-form">
+        <h3>🔍 Search Teachers</h3>
+        <input type="search" id="searchTeacher" placeholder="Search by name, phone or subject...">
+    </section>
 
-<a href="exams.html">
-    📝 Exams & Marks
-</a>
+    <section class="teacher-list">
+        <h3>👨‍🏫 Teachers</h3>
+        <div id="teachersContainer">Loading teachers...</div>
+    </section>
 
-<a href="fees.html">💰 Fees</a>
+</main>
 
-<a href="reports.html">
-    📊 Reports
-</a>
+<script src="supabase-config.js"></script>
+<script src="auth-guard.js"></script>
 
-<a href="#">
-    ⚙️ Settings
-</a>
-
-</nav><main><section class="welcome"><h2>👨‍🏫 Teacher Management</h2>
-
-<p>
-    Add, edit, search and manage teachers.
-</p>
-
-</section><!-- =====================================================
-     ADD / EDIT TEACHER
-===================================================== --><section class="teacher-form"><h3 id="formTitle">
-    ➕ Add Teacher
-</h3>
-
-
-<form id="teacherForm">
-
-
-    <input
-        type="hidden"
-        id="teacherId"
-    >
-
-
-    <label for="teacherName">
-        Teacher Name
-    </label>
-
-
-    <input
-        type="text"
-        id="teacherName"
-        placeholder="Enter teacher's full name"
-        required
-    >
-
-
-    <label for="teacherPhone">
-        Phone Number
-    </label>
-
-
-    <input
-        type="tel"
-        id="teacherPhone"
-        placeholder="Example: 0712345678"
-    >
-
-
-    <label for="teacherSubject">
-        Subject
-    </label>
-
-
-    <input
-        type="text"
-        id="teacherSubject"
-        placeholder="Example: English"
-    >
-
-
-    <button
-        type="submit"
-        class="save-btn"
-        id="saveButton">
-
-        ➕ Add Teacher
-
-    </button>
-
-
-    <button
-        type="button"
-        id="cancelButton"
-        style="display:none;">
-
-        Cancel Edit
-
-    </button>
-
-
-</form>
-
-
-<p id="formMessage"></p>
-
-</section><!-- =====================================================
-     SEARCH
-===================================================== --><section class="teacher-form"><h3>
-    🔍 Search Teachers
-</h3>
-
-
-<input
-    type="search"
-    id="searchTeacher"
-    placeholder="Search by name, phone or subject..."
->
-
-</section><!-- =====================================================
-     TEACHER LIST
-===================================================== --><section class="teacher-list"><h3>
-    👨‍🏫 Teachers
-</h3>
-
-
-<div id="teachersContainer">
-
-    Loading teachers...
-
-</div>
-
-</section></main><script>
-
+<script>
+"use strict";
 
 /* =====================================================
-   SUPABASE CONFIGURATION
+   SHARED SUPABASE CLIENT
 ===================================================== */
 
-const SUPABASE_URL =
-    "https://aqrdzpvxfkatqwbfnbor.supabase.co";
-
-
-const SUPABASE_ANON_KEY =
-    "sb_publishable_5tdz7OcEe_XXKa-yhSe3zw_v7FDw0ON";
-
-
-let supabaseClient =
-    null;
-
-
-
-/* =====================================================
-   VARIABLES
-===================================================== */
-
+let supabaseClient = null;
 let allTeachers = [];
-
 
 
 /* =====================================================
    INITIALIZE SUPABASE
 ===================================================== */
 
-try {
-
-    if (
-        !window.supabase ||
-        !window.supabase.createClient
-    ) {
-
-        throw new Error(
-            "Supabase library failed to load."
-        );
-
+function initializeSupabase() {
+    if (!window.supabaseClient) {
+        console.error("Supabase client failed to load from supabase-config.js.");
+        supabaseClient = null;
+        return false;
     }
 
-
-    supabaseClient =
-        window.supabase.createClient(
-            SUPABASE_URL,
-            SUPABASE_ANON_KEY
-        );
-
+    supabaseClient = window.supabaseClient;
+    return true;
 }
-
-catch (error) {
-
-    console.error(
-        "SUPABASE INITIALIZATION ERROR:",
-        error
-    );
-
-}
-
 
 
 /* =====================================================
@@ -240,46 +110,40 @@ catch (error) {
 ===================================================== */
 
 function goBack() {
-
-    window.history.back();
-
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        window.location.href = "dashboard.html";
+    }
 }
 
+
+/* =====================================================
+   ESCAPE HTML
+===================================================== */
+
+function escapeHTML(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
 
 
 /* =====================================================
    MESSAGE
 ===================================================== */
 
-function showMessage(
-    message,
-    success = true
-) {
+function showMessage(message, success = true) {
+    const box = document.getElementById("formMessage");
+    if (!box) return;
 
-    const box =
-        document.getElementById(
-            "formMessage"
-        );
-
-
-    if (!box) {
-
-        return;
-
-    }
-
-
-    box.textContent =
-        message;
-
-
-    box.style.color =
-        success
-            ? "green"
-            : "red";
-
+    box.textContent = message;
+    box.style.color = success ? "green" : "red";
+    box.style.background = success ? "#f0fdf4" : "#fef2f2";
 }
-
 
 
 /* =====================================================
@@ -287,462 +151,208 @@ function showMessage(
 ===================================================== */
 
 async function loadTeachers() {
+    const container = document.getElementById("teachersContainer");
+    container.innerHTML = "<p>Loading teachers...</p>";
 
-    const container =
-        document.getElementById(
-            "teachersContainer"
-        );
-
-
-    container.innerHTML =
-        "<p>Loading teachers...</p>";
-
+    if (!supabaseClient) {
+        container.innerHTML = `
+            <div style="padding:20px;text-align:center;">
+                <h3 style="color:red;">Supabase unavailable</h3>
+                <p>Please check your internet connection and Supabase configuration.</p>
+            </div>
+        `;
+        return;
+    }
 
     try {
+        const result = await supabaseClient
+            .from("teachers")
+            .select("id,name,phone,subject,created_at")
+            .order("name", { ascending: true });
 
-        const result =
-            await supabaseClient
-                .from("teachers")
-                .select(
-                    "id,name,phone,subject,created_at"
-                )
-                .order(
-                    "name",
-                    {
-                        ascending: true
-                    }
-                );
+        if (result.error) throw result.error;
 
-
-        if (result.error) {
-
-            throw result.error;
-
-        }
-
-
-        allTeachers =
-            result.data || [];
-
-
-        displayTeachers(
-            allTeachers
-        );
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "TEACHER LOAD ERROR:",
-            error
-        );
-
+        allTeachers = result.data || [];
+        displayTeachers(allTeachers);
+    } catch (error) {
+        console.error("TEACHER LOAD ERROR:", error);
 
         container.innerHTML = `
-
-            <div style="
-                padding:20px;
-                text-align:center;
-            ">
-
-                <h3 style="color:red;">
-                    Unable to load teachers
-                </h3>
-
-                <p>
-                    ${escapeHTML(
-                        error.message
-                    )}
-                </p>
-
-
+            <div style="padding:20px;text-align:center;">
+                <h3 style="color:red;">Unable to load teachers</h3>
+                <p>${escapeHTML(error.message)}</p>
                 <button
                     type="button"
-                    onclick="loadTeachers()">
-
+                    id="retryTeachersButton"
+                    style="padding:10px 20px;border:none;background:#2563eb;color:white;border-radius:8px;cursor:pointer;">
                     🔄 Try Again
-
                 </button>
-
             </div>
-
         `;
 
+        const retryButton = document.getElementById("retryTeachersButton");
+        if (retryButton) {
+            retryButton.addEventListener("click", loadTeachers);
+        }
     }
-
 }
-
 
 
 /* =====================================================
    DISPLAY TEACHERS
 ===================================================== */
 
-function displayTeachers(
-    teachers
-) {
+function displayTeachers(teachers) {
+    const container = document.getElementById("teachersContainer");
 
-    const container =
-        document.getElementById(
-            "teachersContainer"
-        );
-
-
-    if (
-        !teachers ||
-        teachers.length === 0
-    ) {
-
+    if (!teachers || teachers.length === 0) {
         container.innerHTML = `
-
-            <div style="
-                padding:25px;
-                text-align:center;
-            ">
-
-                <h3>
-                    👨‍🏫 No teachers found
-                </h3>
-
-                <p>
-                    Add your first teacher above.
-                </p>
-
+            <div style="padding:25px;text-align:center;">
+                <h3>👨‍🏫 No teachers found</h3>
+                <p>Add your first teacher above.</p>
             </div>
-
         `;
-
         return;
-
     }
 
+    container.innerHTML = "";
+    const isAdmin = window.currentRole === "admin";
 
-    container.innerHTML =
-        "";
+    teachers.forEach(function (teacher) {
+        const card = document.createElement("div");
+        card.className = "teacher-card";
 
+        const title = document.createElement("h4");
+        title.textContent = "👨‍🏫 " + (teacher.name || "Unnamed Teacher");
 
-    teachers.forEach(
-        function(teacher) {
+        const phoneP = document.createElement("p");
+        const phoneStrong = document.createElement("strong");
+        phoneStrong.textContent = "📞 Phone: ";
+        phoneP.appendChild(phoneStrong);
+        phoneP.appendChild(document.createTextNode(teacher.phone || "N/A"));
 
-            const card =
-                document.createElement(
-                    "div"
-                );
+        const subjectP = document.createElement("p");
+        const subjectStrong = document.createElement("strong");
+        subjectStrong.textContent = "📚 Subject: ";
+        subjectP.appendChild(subjectStrong);
+        subjectP.appendChild(document.createTextNode(teacher.subject || "N/A"));
 
+        card.appendChild(title);
+        card.appendChild(phoneP);
+        card.appendChild(subjectP);
 
-            card.className =
-                "teacher-card";
+        if (isAdmin) {
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.textContent = "✏️ Edit";
+            editButton.addEventListener("click", function () {
+                editTeacher(teacher.id);
+            });
 
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.textContent = "🗑️ Delete";
+            deleteButton.addEventListener("click", function () {
+                deleteTeacher(teacher.id);
+            });
 
-            card.innerHTML = `
-
-                <h4>
-
-                    👨‍🏫
-                    ${escapeHTML(
-                        teacher.name
-                    )}
-
-                </h4>
-
-
-                <p>
-
-                    <strong>
-                        📞 Phone:
-                    </strong>
-
-                    ${escapeHTML(
-                        teacher.phone ||
-                        "N/A"
-                    )}
-
-                </p>
-
-
-                <p>
-
-                    <strong>
-                        📚 Subject:
-                    </strong>
-
-                    ${escapeHTML(
-                        teacher.subject ||
-                        "N/A"
-                    )}
-
-                </p>
-
-
-                <button
-                    type="button"
-                    onclick="editTeacher(${teacher.id})">
-
-                    ✏️ Edit
-
-                </button>
-
-
-                <button
-                    type="button"
-                    onclick="deleteTeacher(${teacher.id})">
-
-                    🗑️ Delete
-
-                </button>
-
-            `;
-
-
-            container.appendChild(
-                card
-            );
-
+            card.appendChild(editButton);
+            card.appendChild(deleteButton);
         }
-    );
 
+        container.appendChild(card);
+    });
 }
-
 
 
 /* =====================================================
    ADD / UPDATE TEACHER
 ===================================================== */
 
-document
-    .getElementById(
-        "teacherForm"
-    )
-    .addEventListener(
-        "submit",
-        async function(event) {
+document.getElementById("teacherForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
 
-            event.preventDefault();
+    if (window.currentRole !== "admin") {
+        alert("Only administrators can add or update teacher records.");
+        return;
+    }
 
+    const id = document.getElementById("teacherId").value;
+    const name = document.getElementById("teacherName").value.trim();
+    const phone = document.getElementById("teacherPhone").value.trim();
+    const subject = document.getElementById("teacherSubject").value.trim();
 
-            const id =
-                document.getElementById(
-                    "teacherId"
-                ).value;
+    if (!name) {
+        showMessage("Please enter the teacher's name.", false);
+        return;
+    }
 
+    showMessage(id ? "Updating teacher..." : "Saving teacher...");
 
-            const name =
-                document.getElementById(
-                    "teacherName"
-                ).value.trim();
+    try {
+        const teacherData = {
+            name: name,
+            phone: phone || null,
+            subject: subject || null
+        };
 
+        let result;
 
-            const phone =
-                document.getElementById(
-                    "teacherPhone"
-                ).value.trim();
-
-
-            const subject =
-                document.getElementById(
-                    "teacherSubject"
-                ).value.trim();
-
-
-            if (!name) {
-
-                showMessage(
-                    "Please enter the teacher's name.",
-                    false
-                );
-
-                return;
-
-            }
-
-
-            showMessage(
-                id
-                    ? "Updating teacher..."
-                    : "Saving teacher..."
-            );
-
-
-            try {
-
-                const teacherData = {
-
-                    name:
-                        name,
-
-                    phone:
-                        phone ||
-                        null,
-
-                    subject:
-                        subject ||
-                        null
-
-                };
-
-
-                let result;
-
-
-                if (id) {
-
-                    result =
-                        await supabaseClient
-                            .from("teachers")
-                            .update(
-                                teacherData
-                            )
-                            .eq(
-                                "id",
-                                id
-                            );
-
-                }
-
-                else {
-
-                    result =
-                        await supabaseClient
-                            .from("teachers")
-                            .insert([
-                                teacherData
-                            ]);
-
-                }
-
-
-                if (result.error) {
-
-                    throw result.error;
-
-                }
-
-
-                showMessage(
-                    id
-                        ? "Teacher updated successfully! ✓"
-                        : "Teacher added successfully! ✓"
-                );
-
-
-                cancelEdit();
-
-
-                await loadTeachers();
-
-            }
-
-            catch (error) {
-
-                console.error(
-                    "SAVE TEACHER ERROR:",
-                    error
-                );
-
-
-                showMessage(
-                    "Error saving teacher: " +
-                    error.message,
-                    false
-                );
-
-            }
-
+        if (id) {
+            result = await supabaseClient
+                .from("teachers")
+                .update(teacherData)
+                .eq("id", id);
+        } else {
+            result = await supabaseClient
+                .from("teachers")
+                .insert([teacherData]);
         }
-    );
 
+        if (result.error) throw result.error;
+
+        showMessage(id ? "Teacher updated successfully! ✓" : "Teacher added successfully! ✓");
+
+        cancelEdit();
+        await loadTeachers();
+
+    } catch (error) {
+        console.error("SAVE TEACHER ERROR:", error);
+        showMessage("Error saving teacher: " + error.message, false);
+    }
+});
 
 
 /* =====================================================
    EDIT TEACHER
 ===================================================== */
 
-function editTeacher(
-    id
-) {
-
-    const teacher =
-        allTeachers.find(
-            function(item) {
-
-                return String(
-                    item.id
-                ) ===
-                String(
-                    id
-                );
-
-            }
-        );
-
-
-    if (!teacher) {
-
-        alert(
-            "Teacher not found."
-        );
-
+function editTeacher(id) {
+    if (window.currentRole !== "admin") {
+        alert("Only administrators can edit teacher records.");
         return;
-
     }
 
-
-    document.getElementById(
-        "teacherId"
-    ).value =
-        teacher.id;
-
-
-    document.getElementById(
-        "teacherName"
-    ).value =
-        teacher.name ||
-        "";
-
-
-    document.getElementById(
-        "teacherPhone"
-    ).value =
-        teacher.phone ||
-        "";
-
-
-    document.getElementById(
-        "teacherSubject"
-    ).value =
-        teacher.subject ||
-        "";
-
-
-    document.getElementById(
-        "formTitle"
-    ).textContent =
-        "✏️ Edit Teacher";
-
-
-    document.getElementById(
-        "saveButton"
-    ).textContent =
-        "Update Teacher";
-
-
-    document.getElementById(
-        "cancelButton"
-    ).style.display =
-        "block";
-
-
-    window.scrollTo({
-
-        top: 0,
-
-        behavior: "smooth"
-
+    const teacher = allTeachers.find(function (item) {
+        return String(item.id) === String(id);
     });
 
-}
+    if (!teacher) {
+        alert("Teacher not found.");
+        return;
+    }
 
+    document.getElementById("teacherId").value = teacher.id;
+    document.getElementById("teacherName").value = teacher.name || "";
+    document.getElementById("teacherPhone").value = teacher.phone || "";
+    document.getElementById("teacherSubject").value = teacher.subject || "";
+
+    document.getElementById("formTitle").textContent = "✏️ Edit Teacher";
+    document.getElementById("saveButton").textContent = "Update Teacher";
+    document.getElementById("cancelButton").style.display = "block";
+
+    document.getElementById("teacherFormSection").scrollIntoView({ behavior: "smooth" });
+}
 
 
 /* =====================================================
@@ -750,326 +360,119 @@ function editTeacher(
 ===================================================== */
 
 function cancelEdit() {
-
-    document
-        .getElementById(
-            "teacherForm"
-        )
-        .reset();
-
-
-    document
-        .getElementById(
-            "teacherId"
-        )
-        .value =
-        "";
-
-
-    document
-        .getElementById(
-            "formTitle"
-        ).textContent =
-        "➕ Add Teacher";
-
-
-    document
-        .getElementById(
-            "saveButton"
-        ).textContent =
-        "➕ Add Teacher";
-
-
-    document
-        .getElementById(
-            "cancelButton"
-        ).style.display =
-        "none";
-
+    document.getElementById("teacherForm").reset();
+    document.getElementById("teacherId").value = "";
+    document.getElementById("formTitle").textContent = "➕ Add Teacher";
+    document.getElementById("saveButton").textContent = "➕ Add Teacher";
+    document.getElementById("cancelButton").style.display = "none";
+    document.getElementById("formMessage").textContent = "";
+    document.getElementById("formMessage").style.background = "#f1f5f9";
 }
 
-
-
-/* =====================================================
-   CANCEL BUTTON
-===================================================== */
-
-document
-    .getElementById(
-        "cancelButton"
-    )
-    .addEventListener(
-        "click",
-        cancelEdit
-    );
-
+document.getElementById("cancelButton").addEventListener("click", cancelEdit);
 
 
 /* =====================================================
    DELETE TEACHER
 ===================================================== */
 
-async function deleteTeacher(
-    id
-) {
-
-    const teacher =
-        allTeachers.find(
-            function(item) {
-
-                return String(
-                    item.id
-                ) ===
-                String(
-                    id
-                );
-
-            }
-        );
-
-
-    if (!teacher) {
-
+async function deleteTeacher(id) {
+    if (window.currentRole !== "admin") {
+        alert("Only administrators can delete teacher records.");
         return;
-
     }
 
+    const teacher = allTeachers.find(function (item) {
+        return String(item.id) === String(id);
+    });
 
-    const confirmed =
-        confirm(
-            "Delete " +
-            teacher.name +
-            "?\n\nThis cannot be undone."
-        );
+    if (!teacher) return;
 
+    const confirmed = confirm("Delete " + teacher.name + "?\n\nThis cannot be undone.");
+    if (!confirmed) return;
 
-    if (!confirmed) {
-
-        return;
-
-    }
-
-
-    showMessage(
-        "Deleting teacher..."
-    );
-
+    showMessage("Deleting teacher...");
 
     try {
+        const result = await supabaseClient
+            .from("teachers")
+            .delete()
+            .eq("id", id);
 
-        const result =
-            await supabaseClient
-                .from("teachers")
-                .delete()
-                .eq(
-                    "id",
-                    id
-                );
+        if (result.error) throw result.error;
+
+        showMessage("Teacher deleted successfully! ✓");
+        await loadTeachers();
+
+    } catch (error) {
+        console.error("DELETE TEACHER ERROR:", error);
+        showMessage("Error deleting teacher: " + error.message, false);
+    }
+}
 
 
-        if (result.error) {
+/* =====================================================
+   SEARCH TEACHERS
+===================================================== */
 
-            throw result.error;
+document.getElementById("searchTeacher").addEventListener("input", function () {
+    const search = this.value.toLowerCase().trim();
 
+    if (!search) {
+        displayTeachers(allTeachers);
+        return;
+    }
+
+    const filtered = allTeachers.filter(function (teacher) {
+        return (
+            String(teacher.name || "").toLowerCase().includes(search) ||
+            String(teacher.phone || "").toLowerCase().includes(search) ||
+            String(teacher.subject || "").toLowerCase().includes(search)
+        );
+    });
+
+    displayTeachers(filtered);
+});
+
+
+/* =====================================================
+   START PAGE (AUTH + ROLE GUARD)
+===================================================== */
+
+async function startTeachersPage() {
+    try {
+        if (!window.authGuard) {
+            throw new Error("auth-guard.js failed to load.");
         }
 
+        const auth = await window.authGuard.requireRole(["admin"]);
+        if (!auth) return;
 
-        showMessage(
-            "Teacher deleted successfully! ✓"
-        );
+        window.currentUser = auth.user;
+        window.currentRole = auth.role;
 
+        window.authGuard.applyRoleNavigation(auth.role);
+
+        if (!initializeSupabase()) {
+            showMessage("Supabase client failed to initialize.", false);
+            return;
+        }
+
+        if (auth.role !== "admin") {
+            const formSection = document.getElementById("teacherFormSection");
+            if (formSection) formSection.style.display = "none";
+        }
 
         await loadTeachers();
 
+    } catch (error) {
+        console.error("TEACHERS PAGE START ERROR:", error);
+        showMessage(error.message || "Unable to start teachers page.", false);
     }
-
-    catch (error) {
-
-        console.error(
-            "DELETE TEACHER ERROR:",
-            error
-        );
-
-
-        showMessage(
-            "Error deleting teacher: " +
-            error.message,
-            false
-        );
-
-    }
-
 }
 
+document.addEventListener("DOMContentLoaded", startTeachersPage);
+</script>
 
-
-/* =====================================================
-   SEARCH
-===================================================== */
-
-document
-    .getElementById(
-        "searchTeacher"
-    )
-    .addEventListener(
-        "input",
-        function() {
-
-            const search =
-                this.value
-                    .toLowerCase()
-                    .trim();
-
-
-            if (!search) {
-
-                displayTeachers(
-                    allTeachers
-                );
-
-                return;
-
-            }
-
-
-            const filtered =
-                allTeachers.filter(
-                    function(teacher) {
-
-                        return (
-
-                            String(
-                                teacher.name ||
-                                ""
-                            )
-                            .toLowerCase()
-                            .includes(
-                                search
-                            )
-
-                            ||
-
-                            String(
-                                teacher.phone ||
-                                ""
-                            )
-                            .toLowerCase()
-                            .includes(
-                                search
-                            )
-
-                            ||
-
-                            String(
-                                teacher.subject ||
-                                ""
-                            )
-                            .toLowerCase()
-                            .includes(
-                                search
-                            )
-
-                        );
-
-                    }
-                );
-
-
-            displayTeachers(
-                filtered
-            );
-
-        }
-    );
-
-
-
-/* =====================================================
-   ESCAPE HTML
-===================================================== */
-
-function escapeHTML(
-    value
-) {
-
-    return String(
-        value
-    )
-
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-
-        .replace(
-            /</g,
-            "&lt;"
-        )
-
-        .replace(
-            />/g,
-            "&gt;"
-        )
-
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-
-        .replace(
-            /'/g,
-            "&#039;"
-        );
-
-}
-
-
-
-/* =====================================================
-   START PAGE
-===================================================== */
-
-async function startPage() {
-
-    const container =
-        document.getElementById(
-            "teachersContainer"
-        );
-
-
-    if (!supabaseClient) {
-
-        container.innerHTML = `
-
-            <div style="
-                padding:20px;
-                text-align:center;
-            ">
-
-                <h3 style="color:red;">
-                    Supabase could not be initialized
-                </h3>
-
-                <p>
-                    Please check the Supabase
-                    configuration.
-                </p>
-
-            </div>
-
-        `;
-
-        return;
-
-    }
-
-
-    await loadTeachers();
-
-}
-
-
-startPage();
-
-</script></body>
+</body>
 </html>
