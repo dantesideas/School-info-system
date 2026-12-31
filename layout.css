@@ -1,0 +1,146 @@
+/* =========================================================
+   SHARED LAYOUT - Header + Navigation
+   Used across all pages via layout.js
+========================================================= */
+
+:root {
+  --app-primary: #0f2b5b;
+  --app-primary-light: #1a4a8a;
+  --app-info: #2563eb;
+  --app-info-bg: #eff6ff;
+  --app-danger: #dc2626;
+  --app-danger-hover: #b91c1c;
+  --app-text: #1e293b;
+  --app-text-muted: #64748b;
+  --app-border: #e2e8f0;
+  --app-surface: #ffffff;
+}
+
+/* ---------- Header ---------- */
+
+.app-header {
+  background: linear-gradient(135deg, var(--app-primary), var(--app-primary-light));
+  color: #fff;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 4px solid #3b82f6;
+}
+
+.app-header-title h1 {
+  font-size: 20px;
+  margin: 0 0 2px;
+  font-weight: 700;
+}
+
+.app-header-title p {
+  font-size: 12px;
+  margin: 0;
+  opacity: 0.85;
+}
+
+.app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.app-user-badge {
+  color: #e2e8f0;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.app-back-btn {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 6px 14px;
+  line-height: 1;
+}
+
+.app-back-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.app-logout-btn {
+  background: var(--app-danger);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 14px;
+}
+
+.app-logout-btn:hover {
+  background: var(--app-danger-hover);
+}
+
+.app-logout-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---------- Nav ---------- */
+
+.app-nav {
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+  padding: 8px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+  overflow-x: auto;
+}
+
+.app-nav a {
+  text-decoration: none;
+  color: #475569;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.app-nav a:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.app-nav a.active {
+  background: var(--app-info-bg);
+  color: var(--app-info);
+  font-weight: 600;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 600px) {
+  .app-header {
+    padding: 12px 14px;
+  }
+
+  .app-header-title h1 {
+    font-size: 17px;
+  }
+
+  .app-nav {
+    padding: 6px 12px;
+  }
+}
