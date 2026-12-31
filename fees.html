@@ -7,7 +7,12 @@
 
     <title>Fees - School Information System</title>
 
+    <!-- Supabase SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- Shared Supabase client + auth guard -->
+    <script src="supabase-config.js"></script>
+    <script src="auth-guard.js"></script>
 
     <style>
         * {
@@ -27,9 +32,7 @@
             visibility: hidden;
         }
 
-        /* =====================================================
-           TOPBAR
-        ===================================================== */
+        /* TOPBAR */
         .topbar {
             background: #0f172a;
             color: white;
@@ -66,9 +69,7 @@
         #logoutButton:hover { background: #b91c1c; }
         #logoutButton:disabled { opacity: 0.6; }
 
-        /* =====================================================
-           NAVIGATION
-        ===================================================== */
+        /* NAVIGATION */
         .main-menu {
             background: white;
             padding: 12px 25px;
@@ -90,9 +91,7 @@
         .main-menu a:hover { color: #2563eb; }
         .main-menu a.active { color: #2563eb; border-bottom-color: #2563eb; }
 
-        /* =====================================================
-           MAIN & CARDS
-        ===================================================== */
+        /* MAIN & CARDS */
         main { max-width: 1200px; margin: auto; padding: 30px 20px; }
         .welcome { margin-bottom: 25px; }
         .welcome h2 { font-size: 28px; color: #0f172a; }
@@ -109,9 +108,7 @@
 
         .card h3 { margin-bottom: 18px; color: #0f172a; }
 
-        /* =====================================================
-           FORM
-        ===================================================== */
+        /* FORM */
         label {
             display: block;
             margin-top: 13px;
@@ -165,9 +162,7 @@
             display: none;
         }
 
-        /* =====================================================
-           MESSAGE, SEARCH & RECORDS
-        ===================================================== */
+        /* MESSAGE, SEARCH & RECORDS */
         #message {
             display: none;
             margin-top: 15px;
@@ -230,33 +225,6 @@
             .card { padding: 18px; }
         }
     </style>
-
-    <!-- =====================================================
-         AUTHENTICATION GUARD & SUPABASE CLIENT
-    ===================================================== -->
-    <script>
-        "use strict";
-
-        const SUPABASE_URL = "https://aqrdzpvxfkatqwbfnbor.supabase.co";
-        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5tdz7OcEe_XXKa-yhSe3zw_v7FDw0ON";
-
-        // Create the client once here
-        const dbFees = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-
-        (async function protectFeesPage() {
-            try {
-                const { data, error } = await dbFees.auth.getSession();
-                if (error || !data.session) {
-                    window.location.replace("login.html");
-                    return;
-                }
-                document.documentElement.classList.add("authenticated");
-            } catch (error) {
-                console.error("Authentication error:", error);
-                window.location.replace("login.html");
-            }
-        })();
-    </script>
 </head>
 
 <body>
@@ -279,7 +247,7 @@
         <a href="classes.html">🏫 Classes</a>
         <a href="subjects.html">📚 Subjects</a>
         <a href="attendance.html">📋 Attendance</a>
-        <a href="exams.html">📝 Exams & Marks</a>
+        <a href="exams.html">📝 Exams &amp; Marks</a>
         <a href="fees.html" class="active">💰 Fees</a>
         <a href="reports.html">📊 Reports</a>
     </nav>
@@ -290,10 +258,11 @@
             <p>Add, edit, search and manage student fee records.</p>
         </section>
 
-        <section class="card">
+        <section class="card" id="feeFormSection">
             <h3 id="formTitle">➕ Add Fee Record</h3>
             <form id="feeForm">
                 <input type="hidden" id="feeId">
+
                 <label for="studentId">Student</label>
                 <select id="studentId" required>
                     <option value="">Loading students...</option>
@@ -329,272 +298,473 @@
     </main>
 
     <script>
-        "use strict";
+    "use strict";
 
-        let students = [];
-        let fees = [];
+    /* =====================================================
+       SHARED CLIENT
+    ===================================================== */
 
-        /* HELPERS */
-        function escapeHTML(value) {
-            return String(value ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
-        }
+    let dbFees = null;
 
-        function showMessage(message, success) {
-            const element = document.getElementById("message");
-            if (!element) return;
-            element.style.display = "block";
-            element.textContent = message;
-            element.className = success ? "success-box" : "error-box";
-        }
+    let students = [];
+    let fees = [];
 
-        function formatMoney(amount) {
-            return "KSh " + Number(amount || 0).toLocaleString("en-KE", {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 2
+
+    /* =====================================================
+       HELPERS
+    ===================================================== */
+
+    function escapeHTML(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function showMessage(message, success) {
+        const element = document.getElementById("message");
+        if (!element) return;
+        element.style.display = "block";
+        element.textContent = message;
+        element.className = success ? "success-box" : "error-box";
+    }
+
+    function formatMoney(amount) {
+        return "KSh " + Number(amount || 0).toLocaleString("en-KE", {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function isAdmin() {
+        return window.currentRole === "admin";
+    }
+
+
+    /* =====================================================
+       LOAD STUDENTS
+    ===================================================== */
+
+    async function loadStudents() {
+        const select = document.getElementById("studentId");
+
+        try {
+            const { data, error } = await dbFees
+                .from("students")
+                .select("id, name, admission_no")
+                .order("name", { ascending: true });
+
+            if (error) throw error;
+
+            students = data || [];
+            select.innerHTML = '<option value="">Select student</option>';
+
+            students.forEach(function (student) {
+                const option = document.createElement("option");
+                option.value = String(student.id);
+                option.textContent =
+                    student.name +
+                    " (" + (student.admission_no || "No admission number") + ")";
+                select.appendChild(option);
             });
+
+            if (students.length === 0) {
+                select.innerHTML = '<option value="">No students found</option>';
+                showMessage("Please add a student before recording a fee.", false);
+            }
+
+        } catch (error) {
+            console.error("LOAD STUDENTS ERROR:", error);
+            select.innerHTML = '<option value="">Unable to load students</option>';
+            showMessage("Unable to load students: " + error.message, false);
+        }
+    }
+
+
+    function getStudent(studentId) {
+        return students.find(s => String(s.id) === String(studentId));
+    }
+
+
+    /* =====================================================
+       LOAD FEES
+    ===================================================== */
+
+    async function loadFees() {
+        const container = document.getElementById("feesContainer");
+        container.innerHTML = "Loading fee records...";
+
+        try {
+            const { data, error } = await dbFees
+                .from("fees")
+                .select("*")
+                .order("due_date", { ascending: false });
+
+            if (error) throw error;
+
+            fees = data || [];
+            displayFees(fees);
+
+        } catch (error) {
+            console.error("LOAD FEES ERROR:", error);
+            container.innerHTML =
+                `<div class="error-box">
+                    <strong>Unable to load fees.</strong>
+                    <p style="margin-top:8px;">${escapeHTML(error.message)}</p>
+                </div>`;
+        }
+    }
+
+
+    /* =====================================================
+       DISPLAY FEES
+    ===================================================== */
+
+    function displayFees(records) {
+        const container = document.getElementById("feesContainer");
+
+        if (!records || records.length === 0) {
+            container.innerHTML = `<div class="empty">No fee records found.</div>`;
+            return;
         }
 
-        /* DATA FETCHING */
-        async function loadStudents() {
-            const select = document.getElementById("studentId");
-            try {
-                const { data, error } = await dbFees
-                    .from("students")
-                    .select("id, name, admission_no")
-                    .order("name", { ascending: true });
+        container.innerHTML = "";
+        const admin = isAdmin();
 
-                if (error) throw error;
+        records.forEach(function (fee) {
+            const student = getStudent(fee.student_id);
+            const studentName = student ? student.name : "Unknown Student";
+            const admissionNo = student ? (student.admission_no || "N/A") : "N/A";
+            const isPaid = fee.paid_date !== null && fee.paid_date !== "";
+            const status = isPaid ? "PAID" : "UNPAID";
+            const statusClass = isPaid ? "paid" : "unpaid";
 
-                students = data || [];
-                select.innerHTML = '<option value="">Select student</option>';
+            const card = document.createElement("div");
+            card.className = "fee-record";
 
-                students.forEach(function(student) {
-                    const option = document.createElement("option");
-                    option.value = String(student.id);
-                    option.textContent = student.name + " (" + (student.admission_no || "No admission number") + ")";
-                    select.appendChild(option);
+            const title = document.createElement("h4");
+            title.textContent = studentName;
+
+            const admission = document.createElement("p");
+            admission.innerHTML = `<strong>Admission:</strong> `;
+            admission.appendChild(document.createTextNode(admissionNo));
+
+            const amountP = document.createElement("p");
+            amountP.innerHTML = `<strong>Amount:</strong> `;
+            amountP.appendChild(document.createTextNode(formatMoney(fee.amount)));
+
+            const dueP = document.createElement("p");
+            dueP.innerHTML = `<strong>Due Date:</strong> `;
+            dueP.appendChild(document.createTextNode(fee.due_date || "-"));
+
+            const paidP = document.createElement("p");
+            paidP.innerHTML = `<strong>Paid Date:</strong> `;
+            paidP.appendChild(document.createTextNode(fee.paid_date || "Not paid"));
+
+            const descP = document.createElement("p");
+            descP.innerHTML = `<strong>Description:</strong> `;
+            descP.appendChild(document.createTextNode(fee.description || "-"));
+
+            const statusP = document.createElement("p");
+            statusP.className = statusClass;
+            statusP.textContent = "Status: " + status;
+
+            card.appendChild(title);
+            card.appendChild(admission);
+            card.appendChild(amountP);
+            card.appendChild(dueP);
+            card.appendChild(paidP);
+            card.appendChild(descP);
+            card.appendChild(statusP);
+
+            if (admin) {
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.className = "action-btn edit-btn";
+                editButton.textContent = "✏️ Edit";
+                editButton.addEventListener("click", function () {
+                    editFee(fee.id);
                 });
 
-                if (students.length === 0) {
-                    select.innerHTML = '<option value="">No students found</option>';
-                    showMessage("Please add a student before recording a fee.", false);
-                }
-            } catch (error) {
-                console.error("LOAD STUDENTS ERROR:", error);
-                select.innerHTML = '<option value="">Unable to load students</option>';
-                showMessage("Unable to load students: " + error.message, false);
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "action-btn delete-btn";
+                deleteButton.textContent = "🗑️ Delete";
+                deleteButton.addEventListener("click", function () {
+                    deleteFee(fee.id);
+                });
+
+                card.appendChild(editButton);
+                card.appendChild(deleteButton);
             }
+
+            container.appendChild(card);
+        });
+    }
+
+
+    /* =====================================================
+       SAVE FEE
+    ===================================================== */
+
+    async function saveFee(event) {
+        event.preventDefault();
+
+        if (!isAdmin()) {
+            alert("Only administrators can save fee records.");
+            return;
         }
 
-        function getStudent(studentId) {
-            return students.find(s => String(s.id) === String(studentId));
-        }
+        const saveButton = document.getElementById("saveButton");
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
 
-        async function loadFees() {
-            const container = document.getElementById("feesContainer");
-            container.innerHTML = "Loading fee records...";
-            try {
-                const { data, error } = await dbFees
+        try {
+            const feeId = document.getElementById("feeId").value;
+            const studentId = document.getElementById("studentId").value;
+            const amount = document.getElementById("amount").value;
+            const dueDate = document.getElementById("dueDate").value;
+            const paidDate = document.getElementById("paidDate").value;
+            const description = document.getElementById("description").value.trim();
+
+            if (!studentId) throw new Error("Please select a student.");
+            if (!amount || Number(amount) < 0) throw new Error("Please enter a valid amount.");
+            if (!dueDate) throw new Error("Please select a due date.");
+
+            const feeData = {
+                student_id: studentId,
+                amount: Number(amount),
+                due_date: dueDate,
+                paid_date: paidDate || null,
+                description: description || null
+            };
+
+            let result;
+
+            if (feeId) {
+                result = await dbFees
                     .from("fees")
-                    .select("*")
-                    .order("due_date", { ascending: false });
-
-                if (error) throw error;
-                fees = data || [];
-                displayFees(fees);
-            } catch (error) {
-                console.error("LOAD FEES ERROR:", error);
-                container.innerHTML = `<div class="error-box"><strong>Unable to load fees.</strong><p style="margin-top:8px;">${escapeHTML(error.message)}</p></div>`;
-            }
-        }
-
-        function displayFees(records) {
-            const container = document.getElementById("feesContainer");
-            if (!records || records.length === 0) {
-                container.innerHTML = `<div class="empty">No fee records found.</div>`;
-                return;
+                    .update(feeData)
+                    .eq("id", feeId);
+            } else {
+                result = await dbFees
+                    .from("fees")
+                    .insert(feeData);
             }
 
-            container.innerHTML = records.map(function(fee) {
-                const student = getStudent(fee.student_id);
-                const studentName = student ? student.name : "Unknown Student";
-                const admissionNo = student ? (student.admission_no || "N/A") : "N/A";
-                const isPaid = fee.paid_date !== null && fee.paid_date !== "";
-                const status = isPaid ? "PAID" : "UNPAID";
-                const statusClass = isPaid ? "paid" : "unpaid";
+            if (result.error) throw result.error;
 
-                return `
-                    <div class="fee-record">
-                        <h4>${escapeHTML(studentName)}</h4>
-                        <p><strong>Admission:</strong> ${escapeHTML(admissionNo)}</p>
-                        <p><strong>Amount:</strong> ${formatMoney(fee.amount)}</p>
-                        <p><strong>Due Date:</strong> ${escapeHTML(fee.due_date || "-")}</p>
-                        <p><strong>Paid Date:</strong> ${escapeHTML(fee.paid_date || "Not paid")}</p>
-                        <p><strong>Description:</strong> ${escapeHTML(fee.description || "-")}</p>
-                        <p class="${statusClass}">Status: ${status}</p>
-                        <button type="button" class="action-btn edit-btn" onclick="editFee('${String(fee.id)}')">✏️ Edit</button>
-                        <button type="button" class="action-btn delete-btn" onclick="deleteFee('${String(fee.id)}')">🗑️ Delete</button>
-                    </div>
-                `;
-            }).join("");
+            showMessage(
+                feeId
+                    ? "Fee record updated successfully."
+                    : "Fee record added successfully.",
+                true
+            );
+
+            resetForm();
+            await loadFees();
+
+        } catch (error) {
+            console.error("SAVE FEE ERROR:", error);
+            showMessage("Unable to save fee: " + error.message, false);
+
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent =
+                document.getElementById("feeId").value
+                    ? "Update Fee"
+                    : "➕ Add Fee";
+        }
+    }
+
+
+    /* =====================================================
+       EDIT FEE
+    ===================================================== */
+
+    function editFee(feeId) {
+        if (!isAdmin()) {
+            alert("Only administrators can edit fee records.");
+            return;
         }
 
-        /* FORM ACTIONS */
-        async function saveFee(event) {
-            event.preventDefault();
-            const saveButton = document.getElementById("saveButton");
-            saveButton.disabled = true;
-            saveButton.textContent = "Saving...";
+        const fee = fees.find(item => String(item.id) === String(feeId));
+        if (!fee) { alert("Fee record not found."); return; }
 
-            try {
-                const feeId = document.getElementById("feeId").value;
-                const studentId = document.getElementById("studentId").value;
-                const amount = document.getElementById("amount").value;
-                const dueDate = document.getElementById("dueDate").value;
-                const paidDate = document.getElementById("paidDate").value;
-                const description = document.getElementById("description").value.trim();
+        document.getElementById("feeId").value = fee.id;
+        document.getElementById("studentId").value = fee.student_id;
+        document.getElementById("amount").value = fee.amount;
+        document.getElementById("dueDate").value = fee.due_date || "";
+        document.getElementById("paidDate").value = fee.paid_date || "";
+        document.getElementById("description").value = fee.description || "";
 
-                if (!studentId) throw new Error("Please select a student.");
-                if (!amount || Number(amount) < 0) throw new Error("Please enter a valid amount.");
-                if (!dueDate) throw new Error("Please select a due date.");
+        document.getElementById("formTitle").textContent = "✏️ Edit Fee Record";
+        document.getElementById("saveButton").textContent = "Update Fee";
+        document.getElementById("cancelButton").style.display = "block";
 
-                const feeData = {
-                    student_id: studentId,
-                    amount: Number(amount),
-                    due_date: dueDate,
-                    paid_date: paidDate || null,
-                    description: description || null
-                };
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
 
-                let result;
-                if (feeId) {
-                    result = await dbFees.from("fees").update(feeData).eq("id", feeId);
-                } else {
-                    result = await dbFees.from("fees").insert(feeData);
-                }
 
-                if (result.error) throw result.error;
+    /* =====================================================
+       DELETE FEE
+    ===================================================== */
 
-                showMessage(feeId ? "Fee record updated successfully." : "Fee record added successfully.", true);
-                resetForm();
-                await loadFees();
-            } catch (error) {
-                console.error("SAVE FEE ERROR:", error);
-                showMessage("Unable to save fee: " + error.message, false);
-            } finally {
-                saveButton.disabled = false;
-                saveButton.textContent = document.getElementById("feeId").value ? "Update Fee" : "➕ Add Fee";
-            }
+    async function deleteFee(feeId) {
+        if (!isAdmin()) {
+            alert("Only administrators can delete fee records.");
+            return;
         }
 
-        window.editFee = function(feeId) {
-            const fee = fees.find(item => String(item.id) === String(feeId));
-            if (!fee) { alert("Fee record not found."); return; }
+        if (!confirm("Are you sure you want to delete this fee record?")) return;
 
-            document.getElementById("feeId").value = fee.id;
-            document.getElementById("studentId").value = fee.student_id;
-            document.getElementById("amount").value = fee.amount;
-            document.getElementById("dueDate").value = fee.due_date || "";
-            document.getElementById("paidDate").value = fee.paid_date || "";
-            document.getElementById("description").value = fee.description || "";
-            document.getElementById("formTitle").textContent = "✏️ Edit Fee Record";
-            document.getElementById("saveButton").textContent = "Update Fee";
-            document.getElementById("cancelButton").style.display = "block";
-            window.scrollTo({ top: 0, behavior: "smooth" });
-        };
+        try {
+            const { error } = await dbFees
+                .from("fees")
+                .delete()
+                .eq("id", feeId);
 
-        window.deleteFee = async function(feeId) {
-            if (!confirm("Are you sure you want to delete this fee record?")) return;
-            try {
-                const { error } = await dbFees.from("fees").delete().eq("id", feeId);
-                if (error) throw error;
-                showMessage("Fee record deleted successfully.", true);
-                await loadFees();
-            } catch (error) {
-                console.error("DELETE FEE ERROR:", error);
-                showMessage("Unable to delete fee: " + error.message, false);
-            }
-        };
+            if (error) throw error;
 
-        function resetForm() {
-            document.getElementById("feeForm").reset();
-            document.getElementById("feeId").value = "";
-            document.getElementById("formTitle").textContent = "➕ Add Fee Record";
-            document.getElementById("saveButton").textContent = "➕ Add Fee";
-            document.getElementById("cancelButton").style.display = "none";
+            showMessage("Fee record deleted successfully.", true);
+            await loadFees();
+
+        } catch (error) {
+            console.error("DELETE FEE ERROR:", error);
+            showMessage("Unable to delete fee: " + error.message, false);
+        }
+    }
+
+
+    /* =====================================================
+       RESET FORM
+    ===================================================== */
+
+    function resetForm() {
+        document.getElementById("feeForm").reset();
+        document.getElementById("feeId").value = "";
+        document.getElementById("formTitle").textContent = "➕ Add Fee Record";
+        document.getElementById("saveButton").textContent = "➕ Add Fee";
+        document.getElementById("cancelButton").style.display = "none";
+    }
+
+
+    /* =====================================================
+       SEARCH
+    ===================================================== */
+
+    function searchFees() {
+        const search = document.getElementById("searchFee").value.trim().toLowerCase();
+
+        if (!search) {
+            displayFees(fees);
+            return;
         }
 
-        function searchFees() {
-            const search = document.getElementById("searchFee").value.trim().toLowerCase();
-            if (!search) { displayFees(fees); return; }
+        const results = fees.filter(function (fee) {
+            const student = getStudent(fee.student_id);
+            const text = [
+                student ? student.name : "",
+                student ? student.admission_no : "",
+                fee.description,
+                fee.amount,
+                fee.due_date,
+                fee.paid_date,
+                fee.paid_date ? "paid" : "unpaid"
+            ].join(" ").toLowerCase();
 
-            const results = fees.filter(function(fee) {
-                const student = getStudent(fee.student_id);
-                const text = [
-                    student ? student.name : "",
-                    student ? student.admission_no : "",
-                    fee.description,
-                    fee.amount,
-                    fee.due_date,
-                    fee.paid_date,
-                    fee.paid_date ? "paid" : "unpaid"
-                ].join(" ").toLowerCase();
-                return text.includes(search);
-            });
-            displayFees(results);
-        }
-
-        async function logout() {
-            const button = document.getElementById("logoutButton");
-            button.disabled = true;
-            button.textContent = "Logging out...";
-            try {
-                const { error } = await dbFees.auth.signOut();
-                if (error) throw error;
-                window.location.replace("login.html");
-            } catch (error) {
-                console.error("LOGOUT ERROR:", error);
-                button.disabled = false;
-                button.textContent = "Logout";
-                alert("Logout failed: " + error.message);
-            }
-        }
-
-        /* AUTH STATE LISTENER */
-        dbFees.auth.onAuthStateChange(function(event, session) {
-            if (event === "SIGNED_OUT" || !session) {
-                window.location.replace("login.html");
-            }
+            return text.includes(search);
         });
 
-        /* STARTUP LOGIC */
-        (async function startFeesPage() {
-            try {
-                const { data, error } = await dbFees.auth.getSession();
-                if (error || !data.session) {
-                    window.location.replace("login.html");
-                    return;
-                }
+        displayFees(results);
+    }
 
-                document.getElementById("userEmail").textContent = data.session.user.email || "Administrator";
-                document.getElementById("logoutButton").addEventListener("click", logout);
-                document.getElementById("feeForm").addEventListener("submit", saveFee);
-                document.getElementById("cancelButton").addEventListener("click", resetForm);
-                document.getElementById("searchFee").addEventListener("input", searchFees);
 
-                await loadStudents();
-                await loadFees();
-            } catch (error) {
-                console.error("INITIALIZATION ERROR:", error);
-                document.getElementById("studentId").innerHTML = '<option value="">Error connecting to database</option>';
-                showMessage("Failed to initialize page. Check console for details.", false);
+    /* =====================================================
+       LOGOUT
+    ===================================================== */
+
+    async function logout() {
+        const button = document.getElementById("logoutButton");
+        button.disabled = true;
+        button.textContent = "Logging out...";
+
+        try {
+            await window.authGuard.logout();
+        } catch (error) {
+            console.error("LOGOUT ERROR:", error);
+            button.disabled = false;
+            button.textContent = "Logout";
+            alert("Logout failed: " + error.message);
+        }
+    }
+
+
+    /* =====================================================
+       START PAGE (AUTH + ROLE GUARD)
+    ===================================================== */
+
+    async function startFeesPage() {
+        try {
+            if (!window.authGuard) {
+                throw new Error("auth-guard.js failed to load.");
             }
-        })();
+
+            /* Fees are admin-only */
+            const auth = await window.authGuard.requireRole(["admin"]);
+            if (!auth) return;
+
+            window.currentUser = auth.user;
+            window.currentRole = auth.role;
+
+            window.authGuard.applyRoleNavigation(auth.role);
+
+            dbFees = window.supabaseClient;
+            if (!dbFees) {
+                throw new Error("Supabase client failed to load.");
+            }
+
+            document.documentElement.classList.add("authenticated");
+
+            document.getElementById("userEmail").textContent =
+                auth.user.email || "Administrator";
+
+            document.getElementById("logoutButton")
+                .addEventListener("click", logout);
+
+            document.getElementById("feeForm")
+                .addEventListener("submit", saveFee);
+
+            document.getElementById("cancelButton")
+                .addEventListener("click", resetForm);
+
+            document.getElementById("searchFee")
+                .addEventListener("input", searchFees);
+
+            await loadStudents();
+            await loadFees();
+
+        } catch (error) {
+            console.error("INITIALIZATION ERROR:", error);
+
+            document.documentElement.classList.add("authenticated");
+
+            const select = document.getElementById("studentId");
+            if (select) {
+                select.innerHTML = '<option value="">Error connecting to database</option>';
+            }
+
+            showMessage(
+                "Failed to initialize page: " + error.message,
+                false
+            );
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", startFeesPage);
     </script>
+
 </body>
 </html>
