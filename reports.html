@@ -12,9 +12,18 @@
 
 <title>View Reports - School Information System</title>
 
+<!-- Supabase SDK -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<!-- Shared Supabase client + auth guard -->
+<script src="supabase-config.js"></script>
+<script src="auth-guard.js"></script>
+
 <style>
+
+html:not(.authenticated) body{
+    visibility:hidden;
+}
 
 *{
     margin:0;
@@ -706,61 +715,20 @@ tr:hover td{
 
 
 <script>
+"use strict";
 
 /* =====================================================
-   SUPABASE CONFIGURATION
+   SHARED SUPABASE CLIENT
 ===================================================== */
 
-const SUPABASE_URL =
-    "https://aqrdzpvxfkatqwbfnbor.supabase.co";
-
-const SUPABASE_KEY =
-    "sb_publishable_5tdz7OcEe_XXKa-yhSe3zw_v7FDw0ON";
-
-
-let supabaseClient =
-    null;
-
-
-/* =====================================================
-   INITIALIZE SUPABASE
-===================================================== */
-
-try{
-
-    if(
-        !window.supabase ||
-        !window.supabase.createClient
-    ){
-
-        throw new Error(
-            "Supabase library failed to load."
-        );
-
-    }
-
-    supabaseClient =
-        window.supabase.createClient(
-            SUPABASE_URL,
-            SUPABASE_KEY
-        );
-
-}catch(error){
-
-    console.error(
-        "SUPABASE INITIALIZATION ERROR:",
-        error
-    );
-
-}
+let supabaseClient = null;
 
 
 /* =====================================================
    SHORTCUT
 ===================================================== */
 
-const $ =
-    id => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 
 /* =====================================================
@@ -768,28 +736,15 @@ const $ =
 ===================================================== */
 
 function esc(value){
-
-    return String(
-        value == null
-            ? ""
-            : value
-    ).replace(
-        /[&<>"']/g,
-        function(c){
-
-            return {
-
-                "&":"&amp;",
-                "<":"&lt;",
-                ">":"&gt;",
-                '"':"&quot;",
-                "'":"&#039;"
-
-            }[c];
-
-        }
-    );
-
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function(c){
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        }[c];
+    });
 }
 
 
@@ -798,24 +753,14 @@ function esc(value){
 ===================================================== */
 
 function grade(score){
+    const n = Number(score) || 0;
 
-    const n =
-        Number(score) || 0;
-
-    if(n >= 80)
-        return "A";
-
-    if(n >= 70)
-        return "B";
-
-    if(n >= 60)
-        return "C";
-
-    if(n >= 50)
-        return "D";
+    if (n >= 80) return "A";
+    if (n >= 70) return "B";
+    if (n >= 60) return "C";
+    if (n >= 50) return "D";
 
     return "E";
-
 }
 
 
@@ -824,9 +769,7 @@ function grade(score){
 ===================================================== */
 
 function gradeClass(g){
-
     return "grade-" + g;
-
 }
 
 
@@ -835,10 +778,7 @@ function gradeClass(g){
 ===================================================== */
 
 function goBack(){
-
-    window.location.href =
-        "dashboard.html";
-
+    window.location.href = "dashboard.html";
 }
 
 
@@ -846,143 +786,49 @@ function goBack(){
    STATUS MESSAGE
 ===================================================== */
 
-function setStatus(
-    message,
-    error = false
-){
+function setStatus(message, error = false){
+    const el = $("reportStatus");
+    if (!el) return;
 
-    const el =
-        $("reportStatus");
+    el.textContent = message;
 
-    if(!el)
-        return;
-
-    el.textContent =
-        message;
-
-    if(error){
-
-        el.style.background =
-            "#fff5f5";
-
-        el.style.color =
-            "#9b2c2c";
-
-    }else{
-
-        el.style.background =
-            "#eef6ff";
-
-        el.style.color =
-            "#24517a";
-
+    if (error){
+        el.style.background = "#fff5f5";
+        el.style.color = "#9b2c2c";
+    } else {
+        el.style.background = "#eef6ff";
+        el.style.color = "#24517a";
     }
-
 }
 
 
 /* =====================================================
    CLASS DISPLAY NAME
-   IMPORTANT FIX
 ===================================================== */
 
 function getClassDisplayName(classRecord){
+    if (!classRecord) return "Unassigned";
 
-    if(!classRecord)
-        return "Unassigned";
+    let name = String(classRecord.name || "").trim();
+    let section = String(classRecord.section || "").trim();
 
+    if (section){
+        let gradeNumber = name.replace(/^grade\s*/i, "").trim();
+        gradeNumber = gradeNumber.replace(/\s+/g, "");
 
-    let name =
-        String(
-            classRecord.name || ""
-        ).trim();
+        section = section.replace(/\s+/g, "").toUpperCase();
 
-
-    let section =
-        String(
-            classRecord.section || ""
-        ).trim();
-
-
-    /*
-     * If section exists:
-     *
-     * Grade 1 + A
-     * becomes
-     * 1A
-     */
-
-    if(section){
-
-        /*
-         Remove "Grade" from the
-         beginning of the name.
-        */
-
-        let gradeNumber =
-            name.replace(
-                /^grade\s*/i,
-                ""
-            ).trim();
-
-
-        /*
-         Remove spaces.
-        */
-
-        gradeNumber =
-            gradeNumber.replace(
-                /\s+/g,
-                ""
-            );
-
-
-        section =
-            section
-                .replace(
-                    /\s+/g,
-                    ""
-                )
-                .toUpperCase();
-
-
-        if(gradeNumber){
-
-            return (
-                gradeNumber +
-                section
-            );
-
+        if (gradeNumber){
+            return gradeNumber + section;
         }
-
     }
 
-
-    /*
-     * If there is no section,
-     * try to clean "Grade 1".
-     */
-
-    if(/^grade\s*/i.test(name)){
-
-        const number =
-            name.replace(
-                /^grade\s*/i,
-                ""
-            ).trim();
-
-
-        if(number){
-
-            return number;
-
-        }
-
+    if (/^grade\s*/i.test(name)){
+        const number = name.replace(/^grade\s*/i, "").trim();
+        if (number) return number;
     }
-
 
     return name || "Unassigned";
-
 }
 
 
@@ -991,1066 +837,230 @@ function getClassDisplayName(classRecord){
 ===================================================== */
 
 async function loadReports(){
+    const button = $("refreshReports");
 
-    const button =
-        $("refreshReports");
+    button.disabled = true;
+    button.textContent = "⏳ Loading...";
 
+    setStatus("Connecting to Supabase...");
 
-    button.disabled =
-        true;
+    $("classPerformanceBody").innerHTML = `
+        <tr>
+            <td colspan="5" class="loading">Loading...</td>
+        </tr>
+    `;
 
+    $("topStudentsBody").innerHTML = `
+        <tr>
+            <td colspan="5" class="loading">Loading...</td>
+        </tr>
+    `;
 
-    button.textContent =
-        "⏳ Loading...";
-
-
-    setStatus(
-        "Connecting to Supabase..."
-    );
-
-
-    /*
-     * Reset tables.
-     */
-
-    $("classPerformanceBody")
-        .innerHTML = `
-            <tr>
-                <td
-                    colspan="5"
-                    class="loading"
-                >
-                    Loading...
-                </td>
-            </tr>
-        `;
-
-
-    $("topStudentsBody")
-        .innerHTML = `
-            <tr>
-                <td
-                    colspan="5"
-                    class="loading"
-                >
-                    Loading...
-                </td>
-            </tr>
-        `;
-
-
-    $("recentResultsBody")
-        .innerHTML = `
-            <tr>
-                <td
-                    colspan="7"
-                    class="loading"
-                >
-                    Loading...
-                </td>
-            </tr>
-        `;
-
+    $("recentResultsBody").innerHTML = `
+        <tr>
+            <td colspan="7" class="loading">Loading...</td>
+        </tr>
+    `;
 
     try{
-
-        if(!supabaseClient){
-
-            throw new Error(
-                "Supabase is not initialized."
-            );
-
+        if (!supabaseClient){
+            throw new Error("Supabase is not initialized.");
         }
 
+        /* STEP 1: LOAD RESULTS */
+        const resultsRes = await supabaseClient
+            .from("results")
+            .select(`
+                id,
+                student_id,
+                student_name,
+                class_id,
+                exam_type,
+                exam_date,
+                subject_id,
+                score,
+                grade,
+                term,
+                year
+            `)
+            .order("exam_date", { ascending: false })
+            .limit(1000);
 
-        /* =================================================
-           STEP 1
-           LOAD RESULTS
-        ================================================= */
+        if (resultsRes.error) throw resultsRes.error;
 
-        const resultsRes =
-            await supabaseClient
-                .from("results")
-                .select(`
-                    id,
-                    student_id,
-                    student_name,
-                    class_id,
-                    exam_type,
-                    exam_date,
-                    subject_id,
-                    score,
-                    grade,
-                    term,
-                    year
-                `)
-                .order(
-                    "exam_date",
-                    {
-                        ascending:false
-                    }
-                )
-                .limit(1000);
+        const results = resultsRes.data || [];
 
+        setStatus("Results loaded. Loading classes, subjects and teachers...");
 
-        if(resultsRes.error){
-
-            throw resultsRes.error;
-
-        }
-
-
-        const results =
-            resultsRes.data || [];
-
-
-        setStatus(
-            "Results loaded. Loading classes, subjects and teachers..."
-        );
-
-
-        /* =================================================
-           STEP 2
-           LOAD CLASSES / SUBJECTS / TEACHERS
-        ================================================= */
-
-        const [
-            classesRes,
-            subjectsRes,
-            teachersRes
-        ] = await Promise.all([
-
-
-            /*
-             * IMPORTANT:
-             * section is now loaded.
-             */
-
+        /* STEP 2: LOAD CLASSES / SUBJECTS / TEACHERS */
+        const [classesRes, subjectsRes, teachersRes] = await Promise.all([
             supabaseClient
                 .from("classes")
-                .select(
-                    "id,name,section"
-                )
-                .order(
-                    "name",
-                    {
-                        ascending:true
-                    }
-                )
-                .order(
-                    "section",
-                    {
-                        ascending:true
-                    }
-                ),
-
+                .select("id,name,section")
+                .order("name", { ascending: true })
+                .order("section", { ascending: true }),
 
             supabaseClient
                 .from("subjects")
-                .select(
-                    "id,name"
-                )
-                .order(
-                    "name",
-                    {
-                        ascending:true
-                    }
-                ),
-
+                .select("id,name")
+                .order("name", { ascending: true }),
 
             supabaseClient
                 .from("teachers")
                 .select("id")
-
         ]);
 
+        if (classesRes.error) throw classesRes.error;
+        if (subjectsRes.error) throw subjectsRes.error;
+        if (teachersRes.error) throw teachersRes.error;
 
-        if(classesRes.error)
-            throw classesRes.error;
+        const classes = classesRes.data || [];
+        const subjects = subjectsRes.data || [];
+        const teachers = teachersRes.data || [];
 
-
-        if(subjectsRes.error)
-            throw subjectsRes.error;
-
-
-        if(teachersRes.error)
-            throw teachersRes.error;
-
-
-        const classes =
-            classesRes.data || [];
-
-
-        const subjects =
-            subjectsRes.data || [];
-
-
-        const teachers =
-            teachersRes.data || [];
-
-
-        /* =================================================
-           STEP 3
-           CLASS MAP
-        ================================================= */
-
+        /* STEP 3: CLASS MAP */
         const classMap = {};
+        classes.forEach(function(classRecord){
+            classMap[String(classRecord.id)] = getClassDisplayName(classRecord);
+        });
 
-
-        classes.forEach(
-            function(classRecord){
-
-                classMap[
-                    String(
-                        classRecord.id
-                    )
-                ] =
-                    getClassDisplayName(
-                        classRecord
-                    );
-
-            }
-        );
-
-
-        /* =================================================
-           STEP 4
-           SUBJECT MAP
-        ================================================= */
-
+        /* STEP 4: SUBJECT MAP */
         const subjectMap = {};
+        subjects.forEach(function(subject){
+            subjectMap[String(subject.id)] = subject.name || "Unknown Subject";
+        });
 
-
-        subjects.forEach(
-            function(subject){
-
-                subjectMap[
-                    String(
-                        subject.id
-                    )
-                ] =
-                    subject.name ||
-                    "Unknown Subject";
-
-            }
-        );
-
-
-        /* =================================================
-           STEP 5
-           STUDENT DATA
-        ================================================= */
-
+        /* STEP 5: STUDENT DATA */
         const studentMap = {};
 
+        results.forEach(function(r){
+            const studentKey = String(r.student_id || r.student_name || "");
+            if (!studentKey) return;
 
-        results.forEach(
-            function(r){
+            const className = classMap[String(r.class_id)] || "Unassigned";
 
-                const studentKey =
-                    String(
-                        r.student_id ||
-                        r.student_name ||
-                        ""
-                    );
-
-
-                if(!studentKey)
-                    return;
-
-
-                const className =
-                    classMap[
-                        String(
-                            r.class_id
-                        )
-                    ] ||
-                    "Unassigned";
-
-
-                if(
-                    !studentMap[
-                        studentKey
-                    ]
-                ){
-
-                    studentMap[
-                        studentKey
-                    ] = {
-
-                        name:
-                            r.student_name ||
-                            "Unknown Student",
-
-                        className:
-                            className,
-
-                        classId:
-                            String(
-                                r.class_id ||
-                                ""
-                            ),
-
-                        total:0,
-
-                        count:0
-
-                    };
-
-                }
-
-
-                studentMap[
-                    studentKey
-                ].total +=
-                    Number(
-                        r.score
-                    ) || 0;
-
-
-                studentMap[
-                    studentKey
-                ].count++;
-
+            if (!studentMap[studentKey]){
+                studentMap[studentKey] = {
+                    name: r.student_name || "Unknown Student",
+                    className: className,
+                    classId: String(r.class_id || ""),
+                    total: 0,
+                    count: 0
+                };
             }
-        );
 
+            studentMap[studentKey].total += Number(r.score) || 0;
+            studentMap[studentKey].count++;
+        });
 
-        /* =================================================
-           STEP 6
-           CLASS RESULTS
-        ================================================= */
-
+        /* STEP 6: CLASS RESULTS */
         const classResults = {};
 
+        results.forEach(function(r){
+            const classId = String(r.class_id || "");
+            const className = classMap[classId] || "Unassigned";
+            const key = classId || "unassigned";
 
-        results.forEach(
-            function(r){
-
-                const classId =
-                    String(
-                        r.class_id ||
-                        ""
-                    );
-
-
-                const className =
-                    classMap[classId] ||
-                    "Unassigned";
-
-
-                /*
-                 * Use CLASS ID as the key.
-                 *
-                 * This is important because two
-                 * classes must never be merged simply
-                 * because they have similar names.
-                 */
-
-                const key =
-                    classId ||
-                    "unassigned";
-
-
-                if(!classResults[key]){
-
-                    classResults[key] = {
-
-                        className:
-                            className,
-
-                        rows:[]
-
-                    };
-
-                }
-
-
-                classResults[
-                    key
-                ].rows.push(r);
-
+            if (!classResults[key]){
+                classResults[key] = {
+                    className: className,
+                    rows: []
+                };
             }
-        );
 
+            classResults[key].rows.push(r);
+        });
 
-        /* =================================================
-           STATISTICS
-        ================================================= */
+        /* STATISTICS */
+        $("totalStudents").textContent = Object.keys(studentMap).length;
+        $("totalClasses").textContent = classes.length;
+        $("totalTeachers").textContent = teachers.length;
 
-        $("totalStudents")
-            .textContent =
-            Object.keys(
-                studentMap
-            ).length;
+        const passed = results.filter(function(r){
+            return Number(r.score) >= 50;
+        }).length;
 
+        $("passRate").textContent = results.length
+            ? Math.round(passed / results.length * 100) + "%"
+            : "0%";
 
-        $("totalClasses")
-            .textContent =
-            classes.length;
-
-
-        $("totalTeachers")
-            .textContent =
-            teachers.length;
-
-
-        const passed =
-            results.filter(
-                function(r){
-
-                    return (
-                        Number(
-                            r.score
-                        ) >= 50
-                    );
-
-                }
-            ).length;
-
-
-        $("passRate")
-            .textContent =
-            results.length
-                ? Math.round(
-                    passed /
-                    results.length *
-                    100
-                ) + "%"
-                : "0%";
-
-
-        /* =================================================
-           CLASS PERFORMANCE
-        ================================================= */
-
-        const classKeys =
-            Object.keys(
-                classResults
-            ).sort(
-                function(a,b){
-
-                    return classResults[a]
-                        .className
-                        .localeCompare(
-                            classResults[b]
-                                .className,
-                            undefined,
-                            {
-                                numeric:true,
-                                sensitivity:"base"
-                            }
-                        );
-
-                }
+        /* CLASS PERFORMANCE */
+        const classKeys = Object.keys(classResults).sort(function(a, b){
+            return classResults[a].className.localeCompare(
+                classResults[b].className,
+                undefined,
+                { numeric: true, sensitivity: "base" }
             );
+        });
 
-
-        if(!classKeys.length){
-
-            $("classPerformanceBody")
-                .innerHTML = `
-
+        if (!classKeys.length){
+            $("classPerformanceBody").innerHTML = `
                 <tr>
-
-                    <td
-                        colspan="5"
-                        class="no-data"
-                    >
-
+                    <td colspan="5" class="no-data">
                         <span>📭</span>
-
                         No results saved yet.
-
                     </td>
-
                 </tr>
+            `;
+        } else {
+            $("classPerformanceBody").innerHTML = classKeys.map(function(key){
+                const item = classResults[key];
+                const rows = item.rows;
 
+                const totalScore = rows.reduce(function(sum, r){
+                    return sum + (Number(r.score) || 0);
+                }, 0);
+
+                const average = rows.length ? totalScore / rows.length : 0;
+
+                const uniqueStudents = new Set(
+                    rows.map(function(r){
+                        return String(r.student_id || r.student_name || "");
+                    }).filter(Boolean)
+                ).size;
+
+                const passedRows = rows.filter(function(r){
+                    return Number(r.score) >= 50;
+                }).length;
+
+                const passRate = rows.length
+                    ? passedRows / rows.length * 100
+                    : 0;
+
+                let reportStatus;
+                if (passRate >= 75){
+                    reportStatus = '<span class="status-pass">✅ Good</span>';
+                } else if (passRate >= 50){
+                    reportStatus = '<span class="status-warning">⚠️ Needs Improvement</span>';
+                } else {
+                    reportStatus = '<span class="status-fail">❌ Poor</span>';
+                }
+
+                return `
+                    <tr>
+                        <td><strong>${esc(item.className)}</strong></td>
+                        <td>${uniqueStudents}</td>
+                        <td>${Math.round(average)}%</td>
+                        <td>${Math.round(passRate)}%</td>
+                        <td>${reportStatus}</td>
+                    </tr>
                 `;
-
-        }else{
-
-            $("classPerformanceBody")
-                .innerHTML =
-
-                classKeys.map(
-                    function(key){
-
-                        const item =
-                            classResults[key];
-
-
-                        const rows =
-                            item.rows;
-
-
-                        const totalScore =
-                            rows.reduce(
-                                function(
-                                    sum,
-                                    r
-                                ){
-
-                                    return (
-                                        sum +
-                                        (
-                                            Number(
-                                                r.score
-                                            ) || 0
-                                        )
-                                    );
-
-                                },
-                                0
-                            );
-
-
-                        const average =
-                            rows.length
-                                ? totalScore /
-                                  rows.length
-                                : 0;
-
-
-                        const uniqueStudents =
-                            new Set(
-
-                                rows.map(
-                                    function(r){
-
-                                        return String(
-                                            r.student_id ||
-                                            r.student_name ||
-                                            ""
-                                        );
-
-                                    }
-                                ).filter(Boolean)
-
-                            ).size;
-
-
-                        const passedRows =
-                            rows.filter(
-                                function(r){
-
-                                    return (
-                                        Number(
-                                            r.score
-                                        ) >= 50
-                                    );
-
-                                }
-                            ).length;
-
-
-                        const passRate =
-                            rows.length
-                                ? passedRows /
-                                  rows.length *
-                                  100
-                                : 0;
-
-
-                        let reportStatus;
-
-
-                        if(passRate >= 75){
-
-                            reportStatus =
-                                '<span class="status-pass">✅ Good</span>';
-
-                        }else if(
-                            passRate >= 50
-                        ){
-
-                            reportStatus =
-                                '<span class="status-warning">⚠️ Needs Improvement</span>';
-
-                        }else{
-
-                            reportStatus =
-                                '<span class="status-fail">❌ Poor</span>';
-
-                        }
-
-
-                        return `
-
-                        <tr>
-
-                            <td>
-                                <strong>
-                                    ${esc(
-                                        item.className
-                                    )}
-                                </strong>
-                            </td>
-
-                            <td>
-                                ${uniqueStudents}
-                            </td>
-
-                            <td>
-                                ${Math.round(
-                                    average
-                                )}%
-                            </td>
-
-                            <td>
-                                ${Math.round(
-                                    passRate
-                                )}%
-                            </td>
-
-                            <td>
-                                ${reportStatus}
-                            </td>
-
-                        </tr>
-
-                        `;
-
-                    }
-                ).join("");
-
+            }).join("");
         }
 
-
-        /* =================================================
-           TOP STUDENTS
-        ================================================= */
-
-        const topStudents =
-            Object.values(
-                studentMap
-            )
-            .map(
-                function(student){
-
-                    return {
-
-                        name:
-                            student.name,
-
-                        className:
-                            student.className,
-
-                        average:
-                            student.count
-                                ? student.total /
-                                  student.count
-                                : 0
-
-                    };
-
-                }
-            )
-            .sort(
-                function(a,b){
-
-                    return (
-                        b.average -
-                        a.average
-                    );
-
-                }
-            )
-            .slice(0,10);
-
-
-        if(!topStudents.length){
-
-            $("topStudentsBody")
-                .innerHTML = `
-
-                <tr>
-
-                    <td
-                        colspan="5"
-                        class="no-data"
-                    >
-
-                        <span>🏆</span>
-
-                        No result records available.
-
-                    </td>
-
-                </tr>
-
-                `;
-
-        }else{
-
-            $("topStudentsBody")
-                .innerHTML =
-
-                topStudents.map(
-                    function(student,index){
-
-                        const g =
-                            grade(
-                                student.average
-                            );
-
-
-                        return `
-
-                        <tr>
-
-                            <td>
-                                #${index + 1}
-                            </td>
-
-                            <td>
-                                ${esc(
-                                    student.name
-                                )}
-                            </td>
-
-                            <td>
-                                <strong>
-                                    ${esc(
-                                        student.className
-                                    )}
-                                </strong>
-                            </td>
-
-                            <td>
-                                ${Math.round(
-                                    student.average
-                                )}%
-                            </td>
-
-                            <td class="${
-                                gradeClass(g)
-                            }">
-                                ${g}
-                            </td>
-
-                        </tr>
-
-                        `;
-
-                    }
-                ).join("");
-
-        }
-
-
-        /* =================================================
-           RECENT RESULTS
-        ================================================= */
-
-        const cutoff =
-            new Date();
-
-
-        cutoff.setDate(
-            cutoff.getDate() - 30
-        );
-
-
-        const recent =
-            results
-            .filter(
-                function(r){
-
-                    if(!r.exam_date)
-                        return false;
-
-
-                    const date =
-                        new Date(
-                            r.exam_date
-                        );
-
-
-                    return (
-                        !isNaN(date) &&
-                        date >= cutoff
-                    );
-
-                }
-            )
-            .sort(
-                function(a,b){
-
-                    return (
-                        new Date(
-                            b.exam_date
-                        ) -
-                        new Date(
-                            a.exam_date
-                        )
-                    );
-
-                }
-            )
-            .slice(0,20);
-
-
-        if(!recent.length){
-
-            $("recentResultsBody")
-                .innerHTML = `
-
-                <tr>
-
-                    <td
-                        colspan="7"
-                        class="no-data"
-                    >
-
-                        <span>📅</span>
-
-                        No results in the last
-                        30 days.
-
-                    </td>
-
-                </tr>
-
-                `;
-
-        }else{
-
-            $("recentResultsBody")
-                .innerHTML =
-
-                recent.map(
-                    function(r){
-
-                        const g =
-                            r.grade ||
-                            grade(
-                                r.score
-                            );
-
-
-                        const subjectName =
-                            subjectMap[
-                                String(
-                                    r.subject_id
-                                )
-                            ] ||
-                            "Unknown Subject";
-
-
-                        const className =
-                            classMap[
-                                String(
-                                    r.class_id
-                                )
-                            ] ||
-                            "Unassigned";
-
-
-                        return `
-
-                        <tr>
-
-                            <td>
-                                ${esc(
-                                    r.student_name ||
-                                    r.student_id ||
-                                    "Unknown"
-                                )}
-                            </td>
-
-                            <td>
-                                <strong>
-                                    ${esc(
-                                        className
-                                    )}
-                                </strong>
-                            </td>
-
-                            <td>
-                                ${esc(
-                                    subjectName
-                                )}
-                            </td>
-
-                            <td>
-                                ${esc(
-                                    r.score
-                                )}%
-                            </td>
-
-                            <td class="${
-                                gradeClass(g)
-                            }">
-                                ${esc(g)}
-                            </td>
-
-                            <td>
-                                ${esc(
-                                    r.exam_type ||
-                                    ""
-                                )}
-                            </td>
-
-                            <td>
-                                ${esc(
-                                    r.exam_date ||
-                                    ""
-                                )}
-                            </td>
-
-                        </tr>
-
-                        `;
-
-                    }
-                ).join("");
-
-        }
-
-
-        /* =================================================
-           SUCCESS
-        ================================================= */
-
-        setStatus(
-            "✅ Reports loaded successfully. Records found: " +
-            results.length
-        );
-
-
-    }catch(error){
-
-        console.error(
-            "REPORTS ERROR:",
-            error
-        );
-
-
-        $("totalStudents")
-            .textContent = "—";
-
-
-        $("totalClasses")
-            .textContent = "—";
-
-
-        $("totalTeachers")
-            .textContent = "—";
-
-
-        $("passRate")
-            .textContent = "—";
-
-
-        const message =
-            error &&
-            error.message
-                ? error.message
-                : String(error);
-
-
-        $("classPerformanceBody")
-            .innerHTML = `
-
-            <tr>
-
-                <td
-                    colspan="5"
-                    class="no-data"
-                >
-
-                    <span>⚠️</span>
-
-                    ${esc(message)}
-
-                </td>
-
-            </tr>
-
-            `;
-
-
-        $("topStudentsBody")
-            .innerHTML = `
-
-            <tr>
-
-                <td
-                    colspan="5"
-                    class="no-data"
-                >
-
-                    <span>⚠️</span>
-
-                    ${esc(message)}
-
-                </td>
-
-            </tr>
-
-            `;
-
-
-        $("recentResultsBody")
-            .innerHTML = `
-
-            <tr>
-
-                <td
-                    colspan="7"
-                    class="no-data"
-                >
-
-                    <span>⚠️</span>
-
-                    ${esc(message)}
-
-                </td>
-
-            </tr>
-
-            `;
-
-
-        setStatus(
-            "Reports error: " +
-            message,
-            true
-        );
-
-
-    }finally{
-
-        button.disabled =
-            false;
-
-        button.textContent =
-            "🔄 Refresh Reports";
-
-    }
-
-}
-
-
-/* =====================================================
-   REFRESH BUTTON
-===================================================== */
-
-$("refreshReports")
-    .addEventListener(
-        "click",
-        loadReports
-    );
-
-
-/* =====================================================
-   START
-===================================================== */
-
-loadReports();
-
-</script>
-
-</body>
-</html>
+        /* TOP STUDENTS */
+        const topStudents = Object.values(studentMap)
+            .map(function(student){
+                return {
+                    name: student.name,
+                    className: student.className,
+                    average: student.count ? student.total / student.count : 0
+                };
+            })
+            .sort(function(a, b){
+                return b.average - a.average;
+            })
+            .slice(0, 10);
+
+        if (!topStudents.length){
+            $("topStudentsBody").innerH
