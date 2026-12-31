@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -8,42 +7,38 @@
 
     <title>Class Management - School Information System</title>
 
-    <!-- =====================================================
-         THIS IS THE CRITICAL FIX: SUPABASE CDN LIBRARY 
-    ====================================================== -->
+    <!-- SUPABASE SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
-        /* Basic styling to make the page usable. 
-           Replace this with your own CSS file if you have one. */
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: Arial, sans-serif; background: #f0f4f9; color: #1e293b; padding-bottom: 40px; }
-        
+
         .topbar { background: linear-gradient(135deg, #0f2b5b, #1a4a8a); color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-radius: 0 0 14px 14px; }
         .topbar h1 { font-size: 20px; margin-bottom: 4px; }
         .topbar p { font-size: 12px; opacity: 0.9; }
         #backButton { background: #3b82f6; color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 16px; }
-        
+
         .main-menu { display: flex; overflow-x: auto; background: white; padding: 10px; gap: 10px; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 15px; }
         .main-menu a { text-decoration: none; color: #475569; font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #f8fafc; }
         .main-menu a.active { background: #eff6ff; color: #2563eb; font-weight: bold; }
-        
+
         main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
         .welcome { margin-bottom: 15px; }
         .welcome h2 { color: #0f2b5b; font-size: 22px; }
         .welcome p { color: #64748b; font-size: 14px; }
-        
+
         .teacher-form { background: white; padding: 18px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 7px rgba(0,0,0,0.05); }
         .teacher-form h3 { margin-bottom: 12px; color: #0f2b5b; font-size: 17px; }
         .teacher-form label { display: block; margin-bottom: 5px; font-size: 14px; font-weight: bold; color: #475569; }
         .teacher-form input, .teacher-form select { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-        
+
         .save-btn { background: #2563eb; color: white; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-bottom: 8px; }
         .save-btn:hover { background: #1d4ed8; }
         #cancelButton { background: #e2e8f0; color: #475569; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; width: 100%; display: none; }
-        
+
         #message { display: none; padding: 12px; border-radius: 8px; margin-top: 10px; font-size: 14px; }
-        
+
         .teacher-list { background: white; padding: 18px; border-radius: 12px; box-shadow: 0 2px 7px rgba(0,0,0,0.05); }
         .teacher-list h3 { margin-bottom: 12px; color: #0f2b5b; font-size: 17px; }
         .teacher-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 15px; margin-bottom: 12px; background: #f8fafc; }
@@ -53,14 +48,16 @@
         .view-students-button { background: #0ea5e9; color: white; }
         .edit-class-button { background: #f59e0b; color: white; }
         .delete-class-button { background: #ef4444; color: white; }
+
+        /* Hide admin controls for non-admins */
+        body.teacher-view .edit-class-button,
+        body.teacher-view .delete-class-button {
+            display: none !important;
+        }
     </style>
 </head>
 
 <body>
-
-<!-- =====================================================
-     YOUR ORIGINAL HTML CODE STARTS HERE
-====================================================== -->
 
 <header class="topbar">
     <div>
@@ -77,7 +74,7 @@
     <a href="classes.html" class="active">🏫 Classes</a>
     <a href="subjects.html">📚 Subjects</a>
     <a href="attendance.html">📋 Attendance</a>
-    <a href="exams.html">📝 Exams & Marks</a>
+    <a href="exams.html">📝 Exams &amp; Marks</a>
     <a href="fees.html">💰 Fees</a>
     <a href="reports.html">📊 Reports</a>
     <a href="#">⚙️ Settings</a>
@@ -94,45 +91,28 @@
     ADD / EDIT CLASS
     ===================================================== -->
 
-    <section class="teacher-form">
+    <section class="teacher-form" id="classFormSection">
         <h3 id="formTitle">Add Class</h3>
 
         <form id="classForm">
-
             <input type="hidden" id="classId">
 
             <label for="className">Class / Grade</label>
-            <input type="text"
-                   id="className"
-                   placeholder="Example: Grade 4"
-                   required>
+            <input type="text" id="className" placeholder="Example: Grade 4" required>
 
             <label for="section">Section</label>
-            <input type="text"
-                   id="section"
-                   placeholder="Example: A">
+            <input type="text" id="section" placeholder="Example: A">
 
             <label for="teacherId">Class Teacher</label>
-
             <select id="teacherId">
                 <option value="">Loading teachers...</option>
             </select>
 
-            <button type="submit"
-                    class="save-btn"
-                    id="saveButton">
-                Add Class
-            </button>
-
-            <button type="button"
-                    id="cancelButton">
-                Cancel Edit
-            </button>
-
+            <button type="submit" class="save-btn" id="saveButton">Add Class</button>
+            <button type="button" id="cancelButton">Cancel Edit</button>
         </form>
 
         <p id="message"></p>
-
     </section>
 
     <!-- =====================================================
@@ -140,13 +120,8 @@
     ===================================================== -->
 
     <section class="teacher-form">
-
         <h3>🔍 Search Classes</h3>
-
-        <input type="search"
-               id="searchClass"
-               placeholder="Search class, section or teacher...">
-
+        <input type="search" id="searchClass" placeholder="Search class, section or teacher...">
     </section>
 
     <!-- =====================================================
@@ -154,1476 +129,511 @@
     ===================================================== -->
 
     <section class="teacher-list">
-
         <h3>🏫 Classes</h3>
-
-        <div id="classesContainer">
-            Connecting to Supabase...
-        </div>
-
+        <div id="classesContainer">Connecting to Supabase...</div>
     </section>
 
 </main>
 
-<!-- =====================================================
-     YOUR ORIGINAL JAVASCRIPT STARTS HERE
-====================================================== -->
+<script src="supabase-config.js"></script>
+<script src="auth-guard.js"></script>
+
 <script>
+"use strict";
 
-    /* =====================================================
-       SUPABASE CONFIGURATION
-    ===================================================== */
+/* =====================================================
+   SHARED SUPABASE CLIENT
+===================================================== */
 
-    const SUPABASE_URL =
-        "https://aqrdzpvxfkatqwbfnbor.supabase.co";
+let supabaseClient = null;
 
-    const SUPABASE_ANON_KEY =
-        "sb_publishable_5tdz7OcEe_XXKa-yhSe3zw_v7FDw0ON";
+let allClasses = [];
+let allTeachers = [];
+let allStudents = [];
 
-    let supabaseClient = null;
+/* IDs of class detail panels currently expanded. */
+const openStudentPanels = new Set();
 
-    let allClasses = [];
-    let allTeachers = [];
-    let allStudents = [];
-
-    /* IDs of class detail panels currently expanded. */
-    const openStudentPanels = new Set();
-
-    /* Prevents double-click from firing two deletes. */
-    let isDeleting = false;
+/* Prevents double-click from firing two deletes. */
+let isDeleting = false;
 
 
-    /* =====================================================
-       INITIALIZE SUPABASE
-    ===================================================== */
+/* =====================================================
+   INITIALIZE SUPABASE
+===================================================== */
 
-    try {
-
-        if (!window.supabase ||
-            !window.supabase.createClient) {
-
-            throw new Error(
-                "Supabase library failed to load."
-            );
-        }
-
-        supabaseClient =
-            window.supabase.createClient(
-                SUPABASE_URL,
-                SUPABASE_ANON_KEY
-            );
-
-    } catch (error) {
-
-        console.error(
-            "SUPABASE INITIALIZATION ERROR:",
-            error
-        );
-
+function initializeSupabase() {
+    if (!window.supabaseClient) {
+        console.error("Supabase client failed to load from supabase-config.js.");
         supabaseClient = null;
-    }
-
-
-    /* =====================================================
-       BACK BUTTON
-    ===================================================== */
-
-    document
-        .getElementById("backButton")
-        .addEventListener(
-            "click",
-            function() {
-                window.history.back();
-            }
-        );
-
-
-    /* =====================================================
-       MESSAGE
-    ===================================================== */
-
-    function showMessage(
-        message,
-        success = true
-    ) {
-
-        const box =
-            document.getElementById("message");
-
-        if (!box) return;
-
-        box.textContent = message;
-
-        box.style.display = "block";
-
-        box.style.color =
-            success ? "green" : "red";
-
-        box.style.background =
-            success ? "#f0fdf4" : "#fef2f2";
-    }
-
-
-    /* =====================================================
-       ESCAPE HTML
-    ===================================================== */
-
-    function escapeHTML(text) {
-
-        if (!text) return "";
-
-        const map = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#039;'
-        };
-
-        return String(text).replace(
-            /[&<>"']/g,
-            function(m) {
-                return map[m];
-            }
-        );
-    }
-
-
-    /* =====================================================
-       FORM MODE HELPERS
-    ===================================================== */
-
-    function setFormMode(isEdit) {
-
-        const saveButton =
-            document.getElementById("saveButton");
-
-        document.getElementById("formTitle")
-            .textContent =
-            isEdit ? "Edit Class" : "Add Class";
-
-        saveButton.textContent =
-            isEdit ? "Update Class" : "Add Class";
-
-        saveButton.disabled = false;
-
-        document.getElementById("cancelButton")
-            .style.display =
-            isEdit ? "inline-block" : "none";
-    }
-
-
-    function resetForm() {
-
-        document
-            .getElementById("classForm")
-            .reset();
-
-        document.getElementById("classId")
-            .value = "";
-
-        setFormMode(false);
-    }
-
-
-    /* =====================================================
-       SORT CLASSES
-    ===================================================== */
-
-    function sortClasses(list) {
-
-        return list.slice().sort(
-            function(a, b) {
-
-                const byName =
-                    String(a.name || "")
-                    .localeCompare(
-                        String(b.name || ""),
-                        undefined,
-                        {
-                            numeric: true,
-                            sensitivity: "base"
-                        }
-                    );
-
-                if (byName !== 0)
-                    return byName;
-
-                return String(a.section || "")
-                    .localeCompare(
-                        String(b.section || ""),
-                        undefined,
-                        {
-                            numeric: true,
-                            sensitivity: "base"
-                        }
-                    );
-            }
-        );
-    }
-
-
-    /* =====================================================
-       LOAD TEACHERS
-    ===================================================== */
-
-    async function loadTeachers() {
-
-        const select =
-            document.getElementById("teacherId");
-
-        select.innerHTML =
-            '<option value="">Loading teachers...</option>';
-
-        try {
-
-            const result =
-                await supabaseClient
-                    .from("teachers")
-                    .select("id,name,subject");
-
-            if (result.error)
-                throw result.error;
-
-            allTeachers =
-                result.data || [];
-
-            if (allTeachers.length === 0) {
-
-                select.innerHTML =
-                    '<option value="">No teachers found</option>';
-
-                return;
-            }
-
-            select.innerHTML =
-                '<option value="">Select class teacher</option>';
-
-            allTeachers.forEach(
-                function(teacher) {
-
-                    const option =
-                        document.createElement("option");
-
-                    option.value =
-                        teacher.id;
-
-                    option.textContent =
-                        teacher.subject ?
-                        teacher.name +
-                        " — " +
-                        teacher.subject :
-                        teacher.name;
-
-                    select.appendChild(option);
-                }
-            );
-
-        } catch (error) {
-
-            console.error(
-                "TEACHER LOAD ERROR:",
-                error
-            );
-
-            select.innerHTML =
-                '<option value="">Unable to load teachers</option>';
-
-            showMessage(
-                "Unable to load teachers: " +
-                error.message,
-                false
-            );
-        }
-    }
-
-
-    /* =====================================================
-       LOAD STUDENTS
-    ===================================================== */
-
-    async function loadStudents() {
-
-        try {
-
-            const result =
-                await supabaseClient
-                    .from("students")
-                    .select(
-                        "id,admission_no,name,class_id"
-                    );
-
-            if (result.error)
-                throw result.error;
-
-            allStudents =
-                result.data || [];
-
-        } catch (error) {
-
-            console.error(
-                "STUDENT LOAD ERROR:",
-                error
-            );
-
-            allStudents = [];
-        }
-    }
-
-
-    /* =====================================================
-       GET TEACHER NAME
-    ===================================================== */
-
-    function getTeacherName(teacherId) {
-
-        const teacher =
-            allTeachers.find(
-                function(item) {
-                    return String(item.id) ===
-                        String(teacherId);
-                }
-            );
-
-        if (!teacher)
-            return "Not assigned";
-
-        return teacher.name ||
-            "Unnamed teacher";
-    }
-
-
-    /* =====================================================
-       FIND EXISTING CLASS FOR TEACHER
-       
-       This is the new restriction:
-       one teacher can only be Class Teacher
-       of one class.
-    ===================================================== */
-
-    function findTeacherClass(
-        teacherId,
-        currentClassId = ""
-    ) {
-
-        if (!teacherId)
-            return null;
-
-        return allClasses.find(
-            function(classItem) {
-
-                /* Ignore the class currently being edited. */
-                if (
-                    currentClassId &&
-                    String(classItem.id) ===
-                    String(currentClassId)
-                ) {
-                    return false;
-                }
-
-                return (
-                    classItem.teacher_id &&
-                    String(classItem.teacher_id) ===
-                    String(teacherId)
-                );
-            }
-        ) || null;
-    }
-
-
-    /* =====================================================
-       CHECK CLASS TEACHER ASSIGNMENT
-       
-       Returns true if the teacher can be assigned.
-    ===================================================== */
-
-    function canAssignTeacher(
-        teacherId,
-        currentClassId = ""
-    ) {
-
-        if (!teacherId)
-            return true;
-
-        const existingClass =
-            findTeacherClass(
-                teacherId,
-                currentClassId
-            );
-
-        if (!existingClass)
-            return true;
-
-        const classLabel =
-            String(existingClass.name || "Unnamed class") +
-            (
-                existingClass.section
-                    ? " - " +
-                      String(existingClass.section)
-                    : ""
-            );
-
-        const teacherName =
-            getTeacherName(teacherId);
-
-        showMessage(
-            "❌ " +
-            teacherName +
-            " is already assigned as Class Teacher for " +
-            classLabel +
-            ". A teacher can only be Class Teacher for one class.",
-            false
-        );
-
         return false;
     }
 
+    supabaseClient = window.supabaseClient;
+    return true;
+}
 
-    /* =====================================================
-       BUILD EXPANDED STUDENT PANEL
-    ===================================================== */
 
-    function buildClassDetailsHTML(classId) {
+/* =====================================================
+   BACK BUTTON
+===================================================== */
 
-        const classItem =
-            allClasses.find(
-                function(item) {
-                    return String(item.id) ===
-                        String(classId);
-                }
-            );
+document
+    .getElementById("backButton")
+    .addEventListener("click", function () {
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.href = "dashboard.html";
+        }
+    });
 
-        if (!classItem)
-            return "";
 
-        const students =
-            allStudents.filter(
-                function(student) {
-                    return String(student.class_id) ===
-                        String(classId);
-                }
-            );
+/* =====================================================
+   MESSAGE
+===================================================== */
 
-        let html = `
-            <div style="background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
-                <h3>
-                    ${escapeHTML(classItem.name || "")}
-                    ${
-                        classItem.section
-                        ? "- " +
-                          escapeHTML(classItem.section)
-                        : ""
-                    }
-                </h3>
+function showMessage(message, success = true) {
+    const box = document.getElementById("message");
+    if (!box) return;
 
-                <p>
-                    <strong>Class Teacher:</strong>
-                    ${escapeHTML(
-                        getTeacherName(
-                            classItem.teacher_id
-                        )
-                    )}
-                </p>
+    box.textContent = message;
+    box.style.display = "block";
+    box.style.color = success ? "green" : "red";
+    box.style.background = success ? "#f0fdf4" : "#fef2f2";
+}
 
-                <p>
-                    <strong>Total Students:</strong>
-                    ${students.length}
-                </p>
+
+/* =====================================================
+   ESCAPE HTML
+===================================================== */
+
+function escapeHTML(text) {
+    if (!text) return "";
+
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+
+    return String(text).replace(/[&<>"']/g, function (m) {
+        return map[m];
+    });
+}
+
+
+/* =====================================================
+   FORM MODE HELPERS
+===================================================== */
+
+function setFormMode(isEdit) {
+    const saveButton = document.getElementById("saveButton");
+
+    document.getElementById("formTitle").textContent =
+        isEdit ? "Edit Class" : "Add Class";
+
+    saveButton.textContent = isEdit ? "Update Class" : "Add Class";
+    saveButton.disabled = false;
+
+    document.getElementById("cancelButton").style.display =
+        isEdit ? "inline-block" : "none";
+}
+
+
+function resetForm() {
+    document.getElementById("classForm").reset();
+    document.getElementById("classId").value = "";
+    setFormMode(false);
+}
+
+
+/* =====================================================
+   SORT CLASSES
+===================================================== */
+
+function sortClasses(list) {
+    return list.slice().sort(function (a, b) {
+        const byName = String(a.name || "").localeCompare(
+            String(b.name || ""),
+            undefined,
+            { numeric: true, sensitivity: "base" }
+        );
+
+        if (byName !== 0) return byName;
+
+        return String(a.section || "").localeCompare(
+            String(b.section || ""),
+            undefined,
+            { numeric: true, sensitivity: "base" }
+        );
+    });
+}
+
+
+/* =====================================================
+   LOAD TEACHERS
+===================================================== */
+
+async function loadTeachers() {
+    const select = document.getElementById("teacherId");
+    select.innerHTML = '<option value="">Loading teachers...</option>';
+
+    try {
+        const result = await supabaseClient
+            .from("teachers")
+            .select("id,name,subject");
+
+        if (result.error) throw result.error;
+
+        allTeachers = result.data || [];
+
+        if (allTeachers.length === 0) {
+            select.innerHTML = '<option value="">No teachers found</option>';
+            return;
+        }
+
+        select.innerHTML = '<option value="">Select class teacher</option>';
+
+        allTeachers.forEach(function (teacher) {
+            const option = document.createElement("option");
+            option.value = teacher.id;
+            option.textContent = teacher.subject
+                ? teacher.name + " — " + teacher.subject
+                : teacher.name;
+            select.appendChild(option);
+        });
+
+    } catch (error) {
+        console.error("TEACHER LOAD ERROR:", error);
+        select.innerHTML = '<option value="">Unable to load teachers</option>';
+        showMessage("Unable to load teachers: " + error.message, false);
+    }
+}
+
+
+/* =====================================================
+   LOAD STUDENTS
+===================================================== */
+
+async function loadStudents() {
+    try {
+        const result = await supabaseClient
+            .from("students")
+            .select("id,admission_no,name,class_id");
+
+        if (result.error) throw result.error;
+
+        allStudents = result.data || [];
+
+    } catch (error) {
+        console.error("STUDENT LOAD ERROR:", error);
+        allStudents = [];
+    }
+}
+
+
+/* =====================================================
+   GET TEACHER NAME
+===================================================== */
+
+function getTeacherName(teacherId) {
+    const teacher = allTeachers.find(function (item) {
+        return String(item.id) === String(teacherId);
+    });
+
+    if (!teacher) return "Not assigned";
+
+    return teacher.name || "Unnamed teacher";
+}
+
+
+/* =====================================================
+   FIND EXISTING CLASS FOR TEACHER
+===================================================== */
+
+function findTeacherClass(teacherId, currentClassId = "") {
+    if (!teacherId) return null;
+
+    return allClasses.find(function (classItem) {
+        if (
+            currentClassId &&
+            String(classItem.id) === String(currentClassId)
+        ) {
+            return false;
+        }
+
+        return (
+            classItem.teacher_id &&
+            String(classItem.teacher_id) === String(teacherId)
+        );
+    }) || null;
+}
+
+
+/* =====================================================
+   CHECK CLASS TEACHER ASSIGNMENT
+===================================================== */
+
+function canAssignTeacher(teacherId, currentClassId = "") {
+    if (!teacherId) return true;
+
+    const existingClass = findTeacherClass(teacherId, currentClassId);
+
+    if (!existingClass) return true;
+
+    const classLabel =
+        String(existingClass.name || "Unnamed class") +
+        (existingClass.section ? " - " + String(existingClass.section) : "");
+
+    const teacherName = getTeacherName(teacherId);
+
+    showMessage(
+        "❌ " +
+        teacherName +
+        " is already assigned as Class Teacher for " +
+        classLabel +
+        ". A teacher can only be Class Teacher for one class.",
+        false
+    );
+
+    return false;
+}
+
+
+/* =====================================================
+   BUILD EXPANDED STUDENT PANEL
+===================================================== */
+
+function buildClassDetailsHTML(classId) {
+    const classItem = allClasses.find(function (item) {
+        return String(item.id) === String(classId);
+    });
+
+    if (!classItem) return "";
+
+    const students = allStudents.filter(function (student) {
+        return String(student.class_id) === String(classId);
+    });
+
+    let html = `
+        <div style="background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #e2e8f0;">
+            <h3>
+                ${escapeHTML(classItem.name || "")}
+                ${classItem.section ? "- " + escapeHTML(classItem.section) : ""}
+            </h3>
+
+            <p>
+                <strong>Class Teacher:</strong>
+                ${escapeHTML(getTeacherName(classItem.teacher_id))}
+            </p>
+
+            <p>
+                <strong>Total Students:</strong>
+                ${students.length}
+            </p>
+    `;
+
+    if (students.length === 0) {
+        html += `
+            <p>
+                No students are assigned to
+                this class yet.
+            </p>
         `;
-
-        if (students.length === 0) {
-
-            html += `
-                <p>
-                    No students are assigned to
-                    this class yet.
-                </p>
-            `;
-
-        } else {
-
-            html += `<h4>Students</h4>`;
-
-            students.forEach(
-                function(student, index) {
-
-                    html += `
-                        <div style="padding:10px; margin-bottom:6px; background:white; border-radius:6px; border:1px solid #e2e8f0;">
-
-                            <strong>
-                                ${index + 1}.
-                                ${escapeHTML(
-                                    student.name || ""
-                                )}
-                            </strong>
-
-                            <br>
-
-                            Admission:
-                            ${escapeHTML(
-                                student.admission_no ||
-                                "N/A"
-                            )}
-
-                        </div>
-                    `;
-                }
-            );
-        }
-
-        html += `</div>`;
-
-        return html;
-    }
-
-
-    /* =====================================================
-       TOGGLE CLASS STUDENTS PANEL
-    ===================================================== */
-
-    function toggleClassDetails(rawClassId) {
-
-        const classId =
-            String(rawClassId);
-
-        const box =
-            document.getElementById(
-                "details-" + classId
-            );
-
-        if (!box)
-            return;
-
-        const card =
-            box.closest(".teacher-card");
-
-        const button =
-            card ?
-            card.querySelector(
-                ".view-students-button"
-            ) :
-            null;
-
-        if (openStudentPanels.has(classId)) {
-
-            openStudentPanels.delete(
-                classId
-            );
-
-            box.innerHTML = "";
-
-            box.style.display = "none";
-
-            if (button)
-                button.textContent =
-                    "👥 View Students";
-
-        } else {
-
-            openStudentPanels.add(
-                classId
-            );
-
-            box.innerHTML =
-                buildClassDetailsHTML(
-                    classId
-                );
-
-            box.style.display =
-                "block";
-
-            if (button)
-                button.textContent =
-                    "🙈 Hide Students";
-        }
-    }
-
-
-    /* =====================================================
-       DISPLAY CLASSES
-    ===================================================== */
-
-    function displayClasses(classes) {
-
-        const container =
-            document.getElementById(
-                "classesContainer"
-            );
-
-        if (!classes ||
-            classes.length === 0) {
-
-            container.innerHTML = `
-                <div style="text-align:center; padding:25px;">
-
-                    <h3>
-                        🏫 No classes found
-                    </h3>
-
-                    <p>
-                        Add your first class above.
-                    </p>
-
-                </div>
-            `;
-
-            return;
-        }
-
-        container.innerHTML = "";
-
-        classes.forEach(
-            function(classItem) {
-
-                const classId =
-                    String(classItem.id);
-
-                const students =
-                    allStudents.filter(
-                        function(student) {
-                            return String(
-                                student.class_id
-                            ) === classId;
-                        }
-                    );
-
-                const isOpen =
-                    openStudentPanels.has(
-                        classId
-                    );
-
-                const card =
-                    document.createElement(
-                        "div"
-                    );
-
-                card.className =
-                    "teacher-card";
-
-                const className =
-                    escapeHTML(
-                        classItem.name || ""
-                    );
-
-                const section =
-                    classItem.section
-                    ? " - " +
-                      escapeHTML(
-                          classItem.section
-                      )
-                    : "";
-
-                const teacherName =
-                    escapeHTML(
-                        getTeacherName(
-                            classItem.teacher_id
-                        )
-                    );
-
-                card.innerHTML = `
-                    <h4>
-                        🏫 ${className} ${section}
-                    </h4>
-
-                    <p>
-                        <strong>
-                            👨‍🏫 Class Teacher:
-                        </strong>
-                        ${teacherName}
-                    </p>
-
-                    <p>
-                        <strong>
-                            👨‍🎓 Students:
-                        </strong>
-                        ${students.length}
-                    </p>
-
-                    <button
-                        type="button"
-                        class="view-students-button"
-                        data-id="${escapeHTML(classId)}">
-
-                        ${
-                            isOpen
-                            ? "🙈 Hide Students"
-                            : "👥 View Students"
-                        }
-
-                    </button>
-
-                    <button
-                        type="button"
-                        class="edit-class-button"
-                        data-id="${escapeHTML(classId)}">
-
-                        ✏️ Edit
-
-                    </button>
-
-                    <button
-                        type="button"
-                        class="delete-class-button"
-                        data-id="${escapeHTML(classId)}">
-
-                        🗑️ Delete
-
-                    </button>
-
-                    <div
-                        id="details-${escapeHTML(classId)}"
-                        style="display:none; margin-top:15px;">
-                    </div>
-                `;
-
-                container.appendChild(card);
-            }
-        );
-
-
-        /* Restore open panels after re-render. */
-
-        openStudentPanels.forEach(
-            function(classId) {
-
-                const box =
-                    document.getElementById(
-                        "details-" + classId
-                    );
-
-                if (!box)
-                    return;
-
-                box.innerHTML =
-                    buildClassDetailsHTML(
-                        classId
-                    );
-
-                box.style.display =
-                    "block";
-            }
-        );
-
-
-        /* Attach event listeners. */
-
-        container
-            .querySelectorAll(
-                ".view-students-button"
-            )
-            .forEach(
-                function(button) {
-
-                    button.addEventListener(
-                        "click",
-                        function() {
-
-                            toggleClassDetails(
-                                this.dataset.id
-                            );
-                        }
-                    );
-                }
-            );
-
-
-        container
-            .querySelectorAll(
-                ".edit-class-button"
-            )
-            .forEach(
-                function(button) {
-
-                    button.addEventListener(
-                        "click",
-                        function() {
-
-                            editClass(
-                                this.dataset.id
-                            );
-                        }
-                    );
-                }
-            );
-
-
-        container
-            .querySelectorAll(
-                ".delete-class-button"
-            )
-            .forEach(
-                function(button) {
-
-                    button.addEventListener(
-                        "click",
-                        function() {
-
-                            deleteClass(
-                                this.dataset.id
-                            );
-                        }
-                    );
-                }
-            );
-    }
-
-
-    /* =====================================================
-       LOAD CLASSES
-    ===================================================== */
-
-    async function loadClasses() {
-
-        const container =
-            document.getElementById(
-                "classesContainer"
-            );
-
-        container.innerHTML =
-            "<p>Loading classes...</p>";
-
-        try {
-
-            const result =
-                await supabaseClient
-                    .from("classes")
-                    .select("*")
-                    .order(
-                        "name",
-                        {
-                            ascending: true
-                        }
-                    );
-
-            if (result.error)
-                throw result.error;
-
-            allClasses =
-                sortClasses(
-                    result.data || []
-                );
-
-            await loadStudents();
-
-            displayClasses(
-                allClasses
-            );
-
-        } catch (error) {
-
-            console.error(
-                "CLASS LOAD ERROR:",
-                error
-            );
-
-            container.innerHTML = `
-                <div style="padding:20px; text-align:center;">
-
-                    <h3 style="color:red;">
-                        Unable to load classes
-                    </h3>
-
-                    <p>
-                        ${escapeHTML(
-                            error.message
-                        )}
-                    </p>
-
-                    <button
-                        type="button"
-                        id="retryClassesButton"
-                        style="padding:10px 20px; border:none; background:#2563eb; color:white; border-radius:8px; cursor:pointer;">
-
-                        🔄 Try Again
-
-                    </button>
-
-                </div>
-            `;
-
-            const retryButton =
-                document.getElementById(
-                    "retryClassesButton"
-                );
-
-            if (retryButton) {
-
-                retryButton.addEventListener(
-                    "click",
-                    loadClasses
-                );
-            }
-        }
-    }
-
-
-    /* =====================================================
-       SEARCH CLASSES
-    ===================================================== */
-
-    let searchTimer = null;
-
-    document
-        .getElementById("searchClass")
-        .addEventListener(
-            "input",
-            function() {
-
-                const value =
-                    this.value;
-
-                clearTimeout(
-                    searchTimer
-                );
-
-                searchTimer =
-                    setTimeout(
-                        function() {
-
-                            const search =
-                                value
-                                .toLowerCase()
-                                .trim();
-
-                            if (!search) {
-
-                                displayClasses(
-                                    allClasses
-                                );
-
-                                return;
-                            }
-
-                            const filtered =
-                                allClasses.filter(
-                                    function(item) {
-
-                                        const teacherName =
-                                            getTeacherName(
-                                                item.teacher_id
-                                            );
-
-                                        return (
-
-                                            String(
-                                                item.name ||
-                                                ""
-                                            )
-                                            .toLowerCase()
-                                            .includes(
-                                                search
-                                            ) ||
-
-                                            String(
-                                                item.section ||
-                                                ""
-                                            )
-                                            .toLowerCase()
-                                            .includes(
-                                                search
-                                            ) ||
-
-                                            String(
-                                                teacherName ||
-                                                ""
-                                            )
-                                            .toLowerCase()
-                                            .includes(
-                                                search
-                                            )
-                                        );
-                                    }
-                                );
-
-                            displayClasses(
-                                filtered
-                            );
-
-                        },
-                        200
-                    );
-            }
-        );
-
-
-    /* =====================================================
-       ADD / UPDATE CLASS
-       
-       IMPORTANT:
-       Before saving, we check whether the selected
-       teacher is already the Class Teacher of another
-       class.
-    ===================================================== */
-
-    document
-        .getElementById("classForm")
-        .addEventListener(
-            "submit",
-            async function(event) {
-
-                event.preventDefault();
-
-                if (!supabaseClient) {
-
-                    showMessage(
-                        "❌ Not connected to the database. Please reload the page.",
-                        false
-                    );
-
-                    return;
-                }
-
-                const id =
-                    document
-                        .getElementById(
-                            "classId"
-                        )
-                        .value;
-
-                const name =
-                    document
-                        .getElementById(
-                            "className"
-                        )
-                        .value
-                        .trim();
-
-                const section =
-                    document
-                        .getElementById(
-                            "section"
-                        )
-                        .value
-                        .trim();
-
-                const teacherId =
-                    document
-                        .getElementById(
-                            "teacherId"
-                        )
-                        .value;
-
-                const isEdit =
-                    Boolean(id);
-
-
-                if (!name) {
-
-                    showMessage(
-                        "Please enter a class name.",
-                        false
-                    );
-
-                    return;
-                }
-
-
-                /* =================================================
-                   NEW RESTRICTION
-                   
-                   Check BEFORE disabling/saving.
-                ================================================= */
-
-                if (
-                    teacherId &&
-                    !canAssignTeacher(
-                        teacherId,
-                        id
-                    )
-                ) {
-
-                    return;
-                }
-
-
-                /* Prevent double-submit. */
-
-                const saveButton =
-                    document.getElementById(
-                        "saveButton"
-                    );
-
-                saveButton.disabled =
-                    true;
-
-                saveButton.textContent =
-                    isEdit
-                    ? "Updating…"
-                    : "Adding…";
-
-
-                try {
-
-                    const payload = {
-                        name: name,
-                        section:
-                            section || null,
-                        teacher_id:
-                            teacherId || null
-                    };
-
-                    let result;
-
-
-                    if (isEdit) {
-
-                        result =
-                            await supabaseClient
-                                .from("classes")
-                                .update(
-                                    payload
-                                )
-                                .eq(
-                                    "id",
-                                    id
-                                )
-                                .select();
-
-                    } else {
-
-                        result =
-                            await supabaseClient
-                                .from("classes")
-                                .insert([
-                                    payload
-                                ])
-                                .select();
-                    }
-
-
-                    if (result.error)
-                        throw result.error;
-
-
-                    /* RLS silently filters rows instead of erroring. */
-
-                    if (
-                        !result.data ||
-                        result.data.length === 0
-                    ) {
-
-                        throw new Error(
-                            isEdit
-                            ?
-                            "No class was updated. It may have been deleted, or your account lacks permission."
-                            :
-                            "The class was not created. Your account may lack permission."
-                        );
-                    }
-
-
-                    resetForm();
-
-                    showMessage(
-                        isEdit
-                        ?
-                        "✅ Class updated successfully!"
-                        :
-                        "✅ Class added successfully!",
-                        true
-                    );
-
-                    await loadClasses();
-
-
-                } catch (error) {
-
-                    console.error(
-                        "SAVE ERROR:",
-                        error
-                    );
-
-                    saveButton.disabled =
-                        false;
-
-                    saveButton.textContent =
-                        isEdit
-                        ? "Update Class"
-                        : "Add Class";
-
-                    showMessage(
-                        "❌ Error saving class: " +
-                        error.message,
-                        false
-                    );
-                }
-            }
-        );
-
-
-    /* =====================================================
-       EDIT CLASS
-    ===================================================== */
-
-    function editClass(classId) {
-
-        const classItem =
-            allClasses.find(
-                function(item) {
-
-                    return String(
-                        item.id
-                    ) ===
-                    String(
-                        classId
-                    );
-                }
-            );
-
-        if (!classItem) {
-
-            showMessage(
-                "Class not found.",
-                false
-            );
-
-            return;
-        }
-
-
-        document.getElementById(
-            "classId"
-        ).value =
-            classItem.id;
-
-
-        document.getElementById(
-            "className"
-        ).value =
-            classItem.name || "";
-
-
-        document.getElementById(
-            "section"
-        ).value =
-            classItem.section || "";
-
-
-        document.getElementById(
-            "teacherId"
-        ).value =
-            classItem.teacher_id || "";
-
-
-        setFormMode(true);
-
-
-        showMessage(
-            "✏️ Editing class. Click Update to save.",
-            true
-        );
-
-
-        document
-            .querySelector(
-                ".teacher-form"
-            )
-            .scrollIntoView({
-                behavior: "smooth"
-            });
-    }
-
-
-    /* =====================================================
-       CANCEL EDIT
-    ===================================================== */
-
-    document
-        .getElementById("cancelButton")
-        .addEventListener(
-            "click",
-            function() {
-
-                resetForm();
-
-                document
-                    .getElementById(
-                        "message"
-                    )
-                    .style.display =
-                    "none";
-            }
-        );
-
-
-    /* =====================================================
-       DELETE CLASS
-    ===================================================== */
-
-    async function deleteClass(classId) {
-
-        if (isDeleting)
-            return;
-
-
-        const classItem =
-            allClasses.find(
-                function(item) {
-
-                    return String(
-                        item.id
-                    ) ===
-                    String(
-                        classId
-                    );
-                }
-            );
-
-        if (!classItem)
-            return;
-
-
-        const label =
-            classItem.name +
-            (
-                classItem.section
-                ? " - " +
-                  classItem.section
-                : ""
-            );
-
-
-        const confirmDelete =
-            window.confirm(
-                "Are you sure you want to delete the class '" +
-                label +
-                "'?\n\n" +
-                "Students in this class will NOT be deleted, but they will be unassigned from it."
-            );
-
-
-        if (!confirmDelete)
-            return;
-
-
-        isDeleting = true;
-
-
-        try {
-
-            /* 1. Unassign students first. */
-
-            const unassign =
-                await supabaseClient
-                    .from("students")
-                    .update({
-                        class_id: null
-                    })
-                    .eq(
-                        "class_id",
-                        classId
-                    )
-                    .select("id");
-
-
-            if (unassign.error)
-                throw unassign.error;
-
-
-            /* 2. Delete the class. */
-
-            const result =
-                await supabaseClient
-                    .from("classes")
-                    .delete()
-                    .eq(
-                        "id",
-                        classId
-                    )
-                    .select();
-
-
-            if (result.error)
-                throw result.error;
-
-
-            if (
-                !result.data ||
-                result.data.length === 0
-            ) {
-
-                throw new Error(
-                    "No class was deleted. It may already be gone, or your account lacks permission."
-                );
-            }
-
-
-            openStudentPanels.delete(
-                String(classId)
-            );
-
-
-            showMessage(
-                "🗑️ Class deleted successfully.",
-                true
-            );
-
-
-            await loadClasses();
-
-
-        } catch (error) {
-
-            console.error(
-                "DELETE ERROR:",
-                error
-            );
-
-            showMessage(
-                "❌ Error deleting class: " +
-                error.message,
-                false
-            );
-
-        } finally {
-
-            isDeleting = false;
-        }
-    }
-
-
-    /* =====================================================
-       INITIALIZE PAGE
-    ===================================================== */
-
-    async function initializePage() {
-
-        await loadTeachers();
-
-        await loadClasses();
-    }
-
-
-    if (supabaseClient) {
-
-        initializePage();
-
     } else {
+        html += `<h4>Students</h4>`;
 
-        document.getElementById(
-            "teacherId"
-        ).innerHTML =
-            '<option value="">Unavailable</option>';
+        students.forEach(function (student, index) {
+            html += `
+                <div style="padding:10px; margin-bottom:6px; background:white; border-radius:6px; border:1px solid #e2e8f0;">
+                    <strong>
+                        ${index + 1}.
+                        ${escapeHTML(student.name || "")}
+                    </strong>
+                    <br>
+                    Admission:
+                    ${escapeHTML(student.admission_no || "N/A")}
+                </div>
+            `;
+        });
+    }
 
-        document.getElementById(
-            "classesContainer"
-        ).innerHTML = `
-            <div style="padding:20px; text-align:center;">
+    html += `</div>`;
 
-                <h3 style="color:#b91c1c;">
-                    Database connection failed
-                </h3>
+    return html;
+}
 
-                <p>
-                    Could not initialise Supabase.
-                    Please check your connection
-                    and reload the page.
-                </p>
 
+/* =====================================================
+   TOGGLE CLASS STUDENTS PANEL
+===================================================== */
+
+function toggleClassDetails(rawClassId) {
+    const classId = String(rawClassId);
+    const box = document.getElementById("details-" + classId);
+
+    if (!box) return;
+
+    const card = box.closest(".teacher-card");
+    const button = card ? card.querySelector(".view-students-button") : null;
+
+    if (openStudentPanels.has(classId)) {
+        openStudentPanels.delete(classId);
+        box.innerHTML = "";
+        box.style.display = "none";
+
+        if (button) button.textContent = "👥 View Students";
+    } else {
+        openStudentPanels.add(classId);
+        box.innerHTML = buildClassDetailsHTML(classId);
+        box.style.display = "block";
+
+        if (button) button.textContent = "🙈 Hide Students";
+    }
+}
+
+
+/* =====================================================
+   DISPLAY CLASSES
+===================================================== */
+
+function displayClasses(classes) {
+    const container = document.getElementById("classesContainer");
+
+    if (!classes || classes.length === 0) {
+        container.innerHTML = `
+            <div style="text-align:center; padding:25px;">
+                <h3>🏫 No classes found</h3>
+                <p>Add your first class above.</p>
             </div>
         `;
+        return;
     }
 
-</script>
-</body>
-</html>
+    container.innerHTML = "";
+    const isAdmin = window.currentRole === "admin";
+
+    classes.forEach(function (classItem) {
+        const classId = String(classItem.id);
+
+        const students = allStudents.filter(function (student) {
+            return String(student.class_id) === classId;
+        });
+
+        const isOpen = openStudentPanels.has(classId);
+
+        const card = document.createElement("div");
+        card.className = "teacher-card";
+
+        const className = escapeHTML(classItem.name || "");
+        const section = classItem.section
+            ? " - " + escapeHTML(classItem.section)
+            : "";
+        const teacherName = escapeHTML(getTeacherName(classItem.teacher_id));
+
+        const adminButtons = isAdmin
+            ? `
+                <button
+                    type="button"
+                    class="edit-class-button"
+                    data-id="${escapeHTML(classId)}">
+                    ✏️ Edit
+                </button>
+
+                <button
+                    type="button"
+                    class="delete-class-button"
+                    data-id="${escapeHTML(classId)}">
+                    🗑️ Delete
+                </button>
+            `
+            : "";
+
+        card.innerHTML = `
+            <h4>🏫 ${className} ${section}</h4>
+
+            <p>
+                <strong>👨‍🏫 Class Teacher:</strong>
+                ${teacherName}
+            </p>
+
+            <p>
+                <strong>👨‍🎓 Students:</strong>
+                ${students.length}
+            </p>
+
+            <button
+                type="button"
+                class="view-students-button"
+                data-id="${escapeHTML(classId)}">
+                ${isOpen ? "🙈 Hide Students" : "👥 View Students"}
+            </button>
+
+            ${adminButtons}
+
+            <div
+                id="details-${escapeHTML(classId)}"
+                style="display:none; margin-top:15px;">
+            </div>
+        `;
+
+        container.appendChild(card);
+    });
+
+
+    /* Restore open panels after re-render. */
+    openStudentPanels.forEach(function (classId) {
+        const box = document.getElementById("details-" + classId);
+        if (!box) return;
+
+        box.innerHTML = buildClassDetailsHTML(classId);
+        box.style.display = "block";
+    });
+
+
+    /* Attach listeners. */
+    container.querySelectorAll(".view-students-button").forEach(function (button) {
+        button.addEventListener("click", function () {
+            toggleClassDetails(this.dataset.id);
+        });
+    });
+
+    if (isAdmin) {
+        container.querySelectorAll(".edit-class-button").forEach(function (button) {
+            button.addEventListener("click", function () {
+                editClass(this.dataset.id);
+            });
+        });
+
+        container.querySelectorAll(".delete-class-button").forEach(function (button) {
+            button.addEventListener("click", function () {
+                deleteClass(this.dataset.id);
+            });
+        });
+    }
+}
+
+
+/* =====================================================
+   LOAD CLASSES
+===================================================== */
+
+async function loadClasses() {
+    const container = document.getElementById("classesContainer");
+    container.innerHTML = "<p>Loading classes...</p>";
+
+    try {
+        const result = await supabaseClient
+            .from("classes")
+            .select("*")
+            .order("name", { ascending: true });
+
+        if (result.error) throw result.error;
+
+        allClasses = sortClasses(result.data || []);
+
+        await loadStudents();
+        displayClasses(allClas
